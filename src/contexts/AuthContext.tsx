@@ -50,12 +50,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (u) {
         let p = await getUserProfile(u.uid);
         if (!p) {
-          await createUserProfile(u.uid, {
-            email: u.email ?? "",
-            displayName: u.displayName ?? "New Member",
-            avatarUrl: u.photoURL ?? "",
-          });
-          p = await getUserProfile(u.uid);
+          // Check if this is a brand new account or a deleted account
+          const isNewUser = u.metadata.creationTime === u.metadata.lastSignInTime;
+          
+          if (isNewUser) {
+            await createUserProfile(u.uid, {
+              email: u.email ?? "",
+              displayName: u.displayName ?? "New Member",
+              avatarUrl: u.photoURL ?? "",
+            });
+            p = await getUserProfile(u.uid);
+          } else {
+            // User exists in Auth but document was deleted by Admin!
+            await signOut(auth);
+            setUser(null);
+            setProfile(null);
+            return;
+          }
         }
 
         if (p?.isSuspended && (!p.suspendedUntil || p.suspendedUntil.getTime() > Date.now())) {
@@ -78,6 +89,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (email: string, password: string) => {
     const cred = await signInWithEmailAndPassword(auth, email, password);
     const p = await getUserProfile(cred.user.uid);
+    if (!p) {
+      await signOut(auth);
+      throw new Error("Your account has been deleted by an administrator.");
+    }
     if (p?.isSuspended && (!p.suspendedUntil || p.suspendedUntil.getTime() > Date.now())) {
       await signOut(auth);
       throw new Error("Your account has been suspended by an administrator.");
@@ -95,7 +110,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loginWithGoogle = async () => {
     const cred = await signInWithPopup(auth, googleProvider);
-    const p = await getUserProfile(cred.user.uid);
+    let p = await getUserProfile(cred.user.uid);
+    
+    if (!p) {
+      const isNewUser = cred.user.metadata.creationTime === cred.user.metadata.lastSignInTime;
+      if (isNewUser) {
+        await createUserProfile(cred.user.uid, {
+          email: cred.user.email ?? "",
+          displayName: cred.user.displayName ?? "New Member",
+          avatarUrl: cred.user.photoURL ?? "",
+        });
+        p = await getUserProfile(cred.user.uid);
+      } else {
+        await signOut(auth);
+        throw new Error("Your account has been deleted by an administrator.");
+      }
+    }
+
     if (p?.isSuspended && (!p.suspendedUntil || p.suspendedUntil.getTime() > Date.now())) {
       await signOut(auth);
       throw new Error("Your account has been suspended by an administrator.");
