@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card } from "@/components/ui/Card";
 import { getPriceReports } from "@/lib/firestore";
-import type { PriceReport } from "@/types";
 
 export default function PopularPage() {
   const [markets, setMarkets] = useState<{ name: string; city: string; reports: number }[]>([]);

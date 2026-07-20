@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { useState } from "react";
 
 export default function AdminShopsPage() {
-  const [shops, setShops] = useState([]); // Will fetch from DB when shop collection is added
+  const [shops] = useState([]); // Will fetch from DB when shop collection is added
 
   return (
     <div className="p-6">

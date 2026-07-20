@@ -59,7 +59,7 @@ export default function AdminReviewsPage() {
                   <div>
                     <p className="font-semibold">{report.productName} — BDT {report.finalPrice || report.askingPrice}</p>
                     <p className="text-sm text-muted">by {report.submittedByName} at {report.marketLocation}</p>
-                    {report.review && <p className="mt-2 text-sm italic">"{report.review}"</p>}
+                    {report.review && <p className="mt-2 text-sm italic">&quot;{report.review}&quot;</p>}
                   </div>
                   <div className="flex gap-2">
                     <Button size="sm" onClick={() => handleModerate(report, "verified")}>Approve</Button>
