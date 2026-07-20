@@ -1,13 +1,12 @@
+"use client";
+
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-
-const SHOPS = [
-  { name: "Mobile World", market: "Bashundhara City", status: "active" },
-  { name: "Tech Hub", market: "New Market", status: "active" },
-  { name: "Gadget Point", market: "Multiplan Center", status: "pending" },
-];
+import { useState } from "react";
 
 export default function AdminShopsPage() {
+  const [shops, setShops] = useState([]); // Will fetch from DB when shop collection is added
+
   return (
     <div className="p-6">
       <div className="mx-auto max-w-6xl space-y-6">
@@ -16,25 +15,16 @@ export default function AdminShopsPage() {
           <Button>Add Market</Button>
         </div>
         <Card>
-          <div className="space-y-3">
-            {SHOPS.map((shop) => (
-              <div
-                key={shop.name}
-                className="flex items-center justify-between rounded-lg border border-gray-200 p-4 dark:border-border-dark"
-              >
-                <div>
-                  <p className="font-semibold">{shop.name}</p>
-                  <p className="text-sm text-muted">{shop.market}</p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className={`text-xs font-medium capitalize ${shop.status === "active" ? "text-emerald-600" : "text-amber-600"}`}>
-                    {shop.status}
-                  </span>
-                  <Button variant="secondary" size="sm">Edit</Button>
-                </div>
-              </div>
-            ))}
-          </div>
+          {shops.length === 0 ? (
+             <div className="flex flex-col items-center justify-center h-48 border border-dashed border-gray-300 dark:border-gray-800 rounded-lg bg-gray-50 dark:bg-gray-900/50">
+               <p className="text-gray-500 font-medium">No registered markets yet.</p>
+               <p className="text-sm text-gray-400 mt-1">Markets added by admins will appear here.</p>
+             </div>
+          ) : (
+            <div className="space-y-3">
+              {/* Dynamic shops will render here in the future */}
+            </div>
+          )}
         </Card>
       </div>
     </div>

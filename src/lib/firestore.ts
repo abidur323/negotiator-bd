@@ -54,6 +54,8 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
       marketUpdates: true,
       moderationNotices: true,
     },
+    isSuspended: d.isSuspended ?? false,
+    suspendedUntil: d.suspendedUntil ? toDate(d.suspendedUntil) : null,
     createdAt: toDate(d.createdAt),
   };
 }
@@ -95,6 +97,8 @@ export async function getAllUsers(): Promise<UserProfile[]> {
   return snap.docs.map((d) => ({
     uid: d.id,
     ...d.data(),
+    isSuspended: d.data().isSuspended ?? false,
+    suspendedUntil: d.data().suspendedUntil ? toDate(d.data().suspendedUntil) : null,
     createdAt: toDate(d.data().createdAt),
   })) as UserProfile[];
 }

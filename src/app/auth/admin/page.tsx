@@ -92,7 +92,7 @@ export default function AdminLoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-5 dark">
             <Input
               id="email"
               label="Admin ID (Email)"
@@ -101,7 +101,7 @@ export default function AdminLoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="bg-gray-900 border-gray-800 text-white placeholder:text-gray-600 focus:border-emerald-500"
+              className="bg-gray-900 border-gray-800 text-white !text-white placeholder:text-gray-500 focus:border-emerald-500"
             />
             <Input
               id="password"
@@ -111,7 +111,7 @@ export default function AdminLoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="bg-gray-900 border-gray-800 text-white placeholder:text-gray-600 focus:border-emerald-500"
+              className="bg-gray-900 border-gray-800 text-white !text-white placeholder:text-gray-500 focus:border-emerald-500"
             />
             <Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-500/50 transition-colors" disabled={loading}>
               {loading ? "Authenticating..." : "Establish Connection"}

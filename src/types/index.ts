@@ -17,6 +17,8 @@ export interface UserProfile {
     marketUpdates: boolean;
     moderationNotices: boolean;
   };
+  isSuspended?: boolean;
+  suspendedUntil?: Date | null;
   createdAt: Date;
 }
 
