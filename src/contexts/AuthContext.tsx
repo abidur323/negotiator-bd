@@ -47,7 +47,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (u) => {
-      setUser(u);
       if (u) {
         let p = await getUserProfile(u.uid);
         if (!p) {
@@ -58,8 +57,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           });
           p = await getUserProfile(u.uid);
         }
-        setProfile(p);
+
+        if (p?.isSuspended && (!p.suspendedUntil || new Date(p.suspendedUntil) > new Date())) {
+          await signOut(auth);
+          setUser(null);
+          setProfile(null);
+        } else {
+          setUser(u);
+          setProfile(p);
+        }
       } else {
+        setUser(null);
         setProfile(null);
       }
       setLoading(false);
@@ -68,7 +76,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = async (email: string, password: string) => {
-    await signInWithEmailAndPassword(auth, email, password);
+    const cred = await signInWithEmailAndPassword(auth, email, password);
+    const p = await getUserProfile(cred.user.uid);
+    if (p?.isSuspended && (!p.suspendedUntil || new Date(p.suspendedUntil) > new Date())) {
+      await signOut(auth);
+      throw new Error("Your account has been suspended by an administrator.");
+    }
   };
 
   const register = async (
@@ -81,7 +94,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const loginWithGoogle = async () => {
-    await signInWithPopup(auth, googleProvider);
+    const cred = await signInWithPopup(auth, googleProvider);
+    const p = await getUserProfile(cred.user.uid);
+    if (p?.isSuspended && (!p.suspendedUntil || new Date(p.suspendedUntil) > new Date())) {
+      await signOut(auth);
+      throw new Error("Your account has been suspended by an administrator.");
+    }
   };
 
   const logout = async () => {
