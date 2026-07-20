@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Users, FileCheck, Clock, ShieldCheck } from "lucide-react";
+import { Users, ShieldCheck, Clock } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { getPlatformMetrics } from "@/lib/firestore";
 

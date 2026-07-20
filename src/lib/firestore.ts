@@ -88,7 +88,9 @@ export async function updateUserProfile(
   uid: string,
   data: Partial<UserProfile>
 ): Promise<void> {
-  const { uid: _, createdAt, ...rest } = data as UserProfile;
+  const rest = { ...data };
+  delete rest.uid;
+  delete rest.createdAt;
   await updateDoc(doc(db, "users", uid), rest);
 }
 
