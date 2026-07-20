@@ -9,6 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 export function TopNav() {
   const { profile, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [search, setSearch] = useState("");
 
   return (
@@ -29,10 +30,20 @@ export function TopNav() {
           />
         </div>
 
-        <button className="relative rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800">
-          <Bell className="h-5 w-5" />
-          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-red-500" />
-        </button>
+        <div className="relative">
+          <button 
+            onClick={() => setNotifOpen(!notifOpen)}
+            className="relative rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+          >
+            <Bell className="h-5 w-5" />
+          </button>
+          
+          {notifOpen && (
+            <div className="absolute right-0 mt-2 w-64 rounded-lg border border-gray-200 bg-white py-4 shadow-lg dark:border-border-dark dark:bg-gray-900 text-center">
+               <p className="text-sm text-gray-500 dark:text-gray-400">No new notifications</p>
+            </div>
+          )}
+        </div>
 
         <div className="relative">
           <button
