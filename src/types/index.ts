@@ -1,0 +1,78 @@
+export type UserRole = "member" | "moderator" | "admin";
+
+export interface UserProfile {
+  uid: string;
+  email: string;
+  username: string;
+  displayName: string;
+  bio: string;
+  avatarUrl: string;
+  role: UserRole;
+  primaryRegion: string;
+  reputationPoints: number;
+  verifiedReports: number;
+  totalReports: number;
+  notifications: {
+    productAlerts: boolean;
+    marketUpdates: boolean;
+    moderationNotices: boolean;
+  };
+  createdAt: Date;
+}
+
+export type PriceType = "fixed" | "negotiated";
+export type VerificationStatus = "verified" | "pending" | "rejected";
+
+export interface PriceReport {
+  id: string;
+  productName: string;
+  marketLocation: string;
+  shopName?: string;
+  askingPrice: number;
+  finalPrice: number;
+  priceType: PriceType;
+  verificationStatus: VerificationStatus;
+  voteCount: number;
+  photoUrl?: string;
+  review?: string;
+  submittedBy: string;
+  submittedByName: string;
+  region: string;
+  createdAt: Date;
+}
+
+export interface PlatformMetrics {
+  activeMembers: number;
+  totalPriceReports: number;
+  pendingModeration: number;
+  verifiedPrices: number;
+}
+
+export interface LeaderboardEntry {
+  uid: string;
+  displayName: string;
+  username: string;
+  reputationPoints: number;
+  verifiedBadge: boolean;
+}
+
+export interface DonationTier {
+  id: string;
+  name: string;
+  amount: number;
+  description: string;
+}
+
+export interface DonationRecord {
+  id: string;
+  userId: string;
+  userName: string;
+  amount: number;
+  gateway: "sslcommerz" | "stripe" | "bkash";
+  createdAt: Date;
+}
+
+export interface MarketTrend {
+  productName: string;
+  data: { date: string; avgPrice: number }[];
+}

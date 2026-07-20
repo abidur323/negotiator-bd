@@ -1,0 +1,264 @@
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  query,
+  where,
+  orderBy,
+  limit,
+  serverTimestamp,
+  Timestamp,
+  increment,
+} from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { db, storage } from "./firebase";
+import type {
+  UserProfile,
+  PriceReport,
+  PlatformMetrics,
+  LeaderboardEntry,
+  DonationRecord,
+} from "@/types";
+
+const toDate = (val: unknown): Date => {
+  if (val instanceof Timestamp) return val.toDate();
+  if (val instanceof Date) return val;
+  return new Date();
+};
+
+// ─── Users ───────────────────────────────────────────────
+
+export async function getUserProfile(uid: string): Promise<UserProfile | null> {
+  const snap = await getDoc(doc(db, "users", uid));
+  if (!snap.exists()) return null;
+  const d = snap.data();
+  return {
+    uid,
+    email: d.email,
+    username: d.username,
+    displayName: d.displayName,
+    bio: d.bio ?? "",
+    avatarUrl: d.avatarUrl ?? "",
+    role: d.role ?? "member",
+    primaryRegion: d.primaryRegion ?? "Dhaka",
+    reputationPoints: d.reputationPoints ?? 0,
+    verifiedReports: d.verifiedReports ?? 0,
+    totalReports: d.totalReports ?? 0,
+    notifications: d.notifications ?? {
+      productAlerts: true,
+      marketUpdates: true,
+      moderationNotices: true,
+    },
+    createdAt: toDate(d.createdAt),
+  };
+}
+
+export async function createUserProfile(
+  uid: string,
+  data: Partial<UserProfile>
+): Promise<void> {
+  await setDoc(doc(db, "users", uid), {
+    email: data.email ?? "",
+    username: data.username ?? `user_${uid.slice(0, 6)}`,
+    displayName: data.displayName ?? "New Member",
+    bio: "",
+    avatarUrl: data.avatarUrl ?? "",
+    role: "member",
+    primaryRegion: "Dhaka",
+    reputationPoints: 0,
+    verifiedReports: 0,
+    totalReports: 0,
+    notifications: {
+      productAlerts: true,
+      marketUpdates: true,
+      moderationNotices: true,
+    },
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function updateUserProfile(
+  uid: string,
+  data: Partial<UserProfile>
+): Promise<void> {
+  const { uid: _, createdAt, ...rest } = data as UserProfile;
+  await updateDoc(doc(db, "users", uid), rest);
+}
+
+export async function getAllUsers(): Promise<UserProfile[]> {
+  const snap = await getDocs(collection(db, "users"));
+  return snap.docs.map((d) => ({
+    uid: d.id,
+    ...d.data(),
+    createdAt: toDate(d.data().createdAt),
+  })) as UserProfile[];
+}
+
+// ─── Price Reports ───────────────────────────────────────
+
+export async function getPriceReports(
+  status?: "verified" | "pending"
+): Promise<PriceReport[]> {
+  let q = query(collection(db, "priceReports"), orderBy("createdAt", "desc"));
+  if (status === "verified") {
+    q = query(
+      collection(db, "priceReports"),
+      where("verificationStatus", "==", "verified"),
+      orderBy("createdAt", "desc")
+    );
+  } else if (status === "pending") {
+    q = query(
+      collection(db, "priceReports"),
+      where("verificationStatus", "==", "pending"),
+      orderBy("createdAt", "desc")
+    );
+  }
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => ({
+    id: d.id,
+    ...d.data(),
+    createdAt: toDate(d.data().createdAt),
+  })) as PriceReport[];
+}
+
+export async function submitPriceReport(
+  data: Omit<PriceReport, "id" | "createdAt" | "voteCount" | "verificationStatus">
+): Promise<string> {
+  const docRef = await addDoc(collection(db, "priceReports"), {
+    ...data,
+    voteCount: 0,
+    verificationStatus: "pending",
+    createdAt: serverTimestamp(),
+  });
+  await updateDoc(doc(db, "users", data.submittedBy), {
+    totalReports: increment(1),
+  });
+  return docRef.id;
+}
+
+export async function voteOnReport(reportId: string): Promise<void> {
+  await updateDoc(doc(db, "priceReports", reportId), {
+    voteCount: increment(1),
+  });
+}
+
+export async function moderateReport(
+  reportId: string,
+  status: "verified" | "rejected",
+  submitterId: string
+): Promise<void> {
+  await updateDoc(doc(db, "priceReports", reportId), {
+    verificationStatus: status,
+  });
+  if (status === "verified") {
+    await updateDoc(doc(db, "users", submitterId), {
+      verifiedReports: increment(1),
+      reputationPoints: increment(10),
+    });
+  }
+}
+
+// ─── Metrics & Leaderboard ───────────────────────────────
+
+export async function getPlatformMetrics(): Promise<PlatformMetrics> {
+  const [usersSnap, reportsSnap, pendingSnap, verifiedSnap] = await Promise.all([
+    getDocs(collection(db, "users")),
+    getDocs(collection(db, "priceReports")),
+    getDocs(
+      query(
+        collection(db, "priceReports"),
+        where("verificationStatus", "==", "pending")
+      )
+    ),
+    getDocs(
+      query(
+        collection(db, "priceReports"),
+        where("verificationStatus", "==", "verified")
+      )
+    ),
+  ]);
+  return {
+    activeMembers: usersSnap.size,
+    totalPriceReports: reportsSnap.size,
+    pendingModeration: pendingSnap.size,
+    verifiedPrices: verifiedSnap.size,
+  };
+}
+
+export async function getLeaderboard(
+  region?: string,
+  count = 10
+): Promise<LeaderboardEntry[]> {
+  let q = query(
+    collection(db, "users"),
+    orderBy("reputationPoints", "desc"),
+    limit(count)
+  );
+  if (region) {
+    q = query(
+      collection(db, "users"),
+      where("primaryRegion", "==", region),
+      orderBy("reputationPoints", "desc"),
+      limit(count)
+    );
+  }
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => ({
+    uid: d.id,
+    displayName: d.data().displayName,
+    username: d.data().username,
+    reputationPoints: d.data().reputationPoints ?? 0,
+    verifiedBadge: (d.data().verifiedReports ?? 0) >= 5,
+  }));
+}
+
+// ─── Donations ───────────────────────────────────────────
+
+export async function getDonations(): Promise<DonationRecord[]> {
+  const snap = await getDocs(
+    query(collection(db, "donations"), orderBy("createdAt", "desc"))
+  );
+  return snap.docs.map((d) => ({
+    id: d.id,
+    ...d.data(),
+    createdAt: toDate(d.data().createdAt),
+  })) as DonationRecord[];
+}
+
+export async function getWalletBalance(): Promise<number> {
+  const snap = await getDoc(doc(db, "platform", "wallet"));
+  return snap.exists() ? snap.data().balance ?? 0 : 0;
+}
+
+// ─── Storage ─────────────────────────────────────────────
+
+export async function uploadReceipt(
+  file: File,
+  userId: string
+): Promise<string> {
+  const storageRef = ref(storage, `receipts/${userId}/${Date.now()}_${file.name}`);
+  await uploadBytes(storageRef, file);
+  return getDownloadURL(storageRef);
+}
+
+// ─── Admin Settings ──────────────────────────────────────
+
+export async function getAdminSettings(): Promise<Record<string, unknown>> {
+  const snap = await getDoc(doc(db, "platform", "settings"));
+  return snap.exists() ? snap.data() : {};
+}
+
+export async function updateAdminSettings(
+  data: Record<string, unknown>
+): Promise<void> {
+  await setDoc(doc(db, "platform", "settings"), data, { merge: true });
+}
+
+export async function deleteUserAccount(uid: string): Promise<void> {
+  await deleteDoc(doc(db, "users", uid));
+}
