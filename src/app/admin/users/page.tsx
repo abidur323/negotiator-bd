@@ -99,7 +99,7 @@ export default function AdminUsersPage() {
                   </tr>
                 ) : (
                   users.map((user) => {
-                    const suspended = user.isSuspended && user.suspendedUntil && new Date(user.suspendedUntil) > new Date();
+                    const suspended = user.isSuspended && user.suspendedUntil && user.suspendedUntil > new Date();
                     return (
                       <tr key={user.uid} className="border-b border-gray-100 dark:border-gray-800 last:border-0">
                         <td className="py-3">
