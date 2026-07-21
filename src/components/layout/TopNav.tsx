@@ -12,6 +12,8 @@ export function TopNav() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [search, setSearch] = useState("");
 
+  const [imgError, setImgError] = useState(false);
+
   return (
     <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/80 backdrop-blur-md dark:border-border-dark dark:bg-gray-900/80">
       <div className="flex h-16 items-center gap-4 px-6">
@@ -60,8 +62,13 @@ export function TopNav() {
                 className="flex items-center gap-2 rounded-lg p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800"
               >
                 <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-primary text-sm font-semibold text-white">
-                  {profile?.avatarUrl ? (
-                    <img src={profile.avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
+                  {profile?.avatarUrl && !imgError ? (
+                    <img 
+                      src={profile.avatarUrl} 
+                      alt="" 
+                      className="h-full w-full object-cover" 
+                      onError={() => setImgError(true)} 
+                    />
                   ) : (
                     profile?.displayName?.charAt(0) ?? "U"
                   )}

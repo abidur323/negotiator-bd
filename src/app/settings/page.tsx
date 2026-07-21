@@ -32,6 +32,8 @@ export default function SettingsPage() {
     },
   });
 
+  const [imgError, setImgError] = useState(false);
+
   useEffect(() => {
     if (profile) {
       setForm({
@@ -42,6 +44,7 @@ export default function SettingsPage() {
         avatarUrl: profile.avatarUrl || "",
         notifications: profile.notifications,
       });
+      setImgError(false); // Reset error state on profile load
     }
   }, [profile]);
 
@@ -66,6 +69,7 @@ export default function SettingsPage() {
       setSaving(true);
       const base64 = await compressImage(file);
       setForm(prev => ({ ...prev, avatarUrl: base64 }));
+      setImgError(false); // Reset error state on new image
     } catch (err) {
       alert("Failed to process image.");
     } finally {
@@ -93,8 +97,13 @@ export default function SettingsPage() {
               <div className="space-y-4">
                 <div className="flex items-center gap-4">
                   <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-primary text-2xl font-bold text-white">
-                    {form.avatarUrl ? (
-                      <img src={form.avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
+                    {form.avatarUrl && !imgError ? (
+                      <img 
+                        src={form.avatarUrl} 
+                        alt="" 
+                        className="h-full w-full object-cover" 
+                        onError={() => setImgError(true)} 
+                      />
                     ) : (
                       form.displayName.charAt(0) || "U"
                     )}
