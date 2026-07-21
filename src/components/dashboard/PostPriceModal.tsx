@@ -140,8 +140,9 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-900">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50">
+      <div className="flex min-h-full items-center justify-center p-4">
+        <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-900">
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-xl font-bold">Report Market Price</h2>
           <button onClick={onClose} className="rounded-lg p-1 hover:bg-gray-100 dark:hover:bg-gray-800">
@@ -317,6 +318,7 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
           </div>
         </form>
       </div>
+    </div>
     </div>
   );
 }
