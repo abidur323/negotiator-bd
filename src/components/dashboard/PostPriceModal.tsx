@@ -35,6 +35,9 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
 
   if (!open) return null;
 
+  const DISTRICTS = ["Dhaka", "Chittagong", "Sylhet", "Rajshahi", "Khulna", "Barishal", "Rangpur", "Mymensingh", "Comilla", "Gazipur", "Narayanganj"];
+  const SUB_DISTRICTS = ["Mirpur", "Gulshan", "Uttara", "Dhanmondi", "Badda", "Mohammadpur", "Paltan", "Motijheel"];
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !profile) return;
@@ -47,35 +50,27 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
 
     setLoading(true);
     try {
-      const timeout = (ms: number, msg: string) =>
-        new Promise<never>((_, reject) => setTimeout(() => reject(new Error(msg)), ms));
-
       let photoUrl: string | undefined;
       if (photo) {
-        photoUrl = await Promise.race([
-          uploadReceipt(photo, user.uid),
-          timeout(10000, "Image upload timed out. Check your Firebase Storage configuration.")
-        ]);
+        // Core fix: using the standard await. If this hangs, Firebase Storage must be enabled in the Firebase Console!
+        photoUrl = await uploadReceipt(photo, user.uid);
       }
       
       const askP = form.priceType === "fixed" ? Number(form.finalPrice) : Number(form.askingPrice);
 
-      await Promise.race([
-        submitPriceReport({
-          productName: form.productName,
-          marketLocation: loc,
-          shopName: form.shopName || undefined,
-          askingPrice: askP,
-          finalPrice: Number(form.finalPrice),
-          priceType: form.priceType,
-          photoUrl,
-          review: form.review || undefined,
-          submittedBy: user.uid,
-          submittedByName: profile.displayName,
-          region: profile.primaryRegion,
-        }),
-        timeout(10000, "Database submission timed out. Check your internet connection or Firestore rules.")
-      ]);
+      await submitPriceReport({
+        productName: form.productName,
+        marketLocation: loc,
+        shopName: form.shopName || undefined,
+        askingPrice: askP,
+        finalPrice: Number(form.finalPrice),
+        priceType: form.priceType,
+        photoUrl,
+        review: form.review || undefined,
+        submittedBy: user.uid,
+        submittedByName: profile.displayName,
+        region: profile.primaryRegion,
+      });
       onClose();
       setForm({
         productName: "",
@@ -130,6 +125,12 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
     }
   };
 
+  const handlePriceChange = (field: "askingPrice" | "finalPrice", val: string) => {
+    // Only allow numbers, strip everything else
+    const numericVal = val.replace(/[^0-9]/g, "");
+    setForm({ ...form, [field]: numericVal });
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-900">
@@ -158,10 +159,39 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
               </Button>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Input placeholder="District *" value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })} required />
-              <Input placeholder="City / Area *" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} required />
-              <Input placeholder="Sub-district (Optional)" value={form.subDistrict} onChange={(e) => setForm({ ...form, subDistrict: e.target.value })} />
-              <Input placeholder="Post Office (Optional)" value={form.postOffice} onChange={(e) => setForm({ ...form, postOffice: e.target.value })} />
+              <Input 
+                placeholder="District *" 
+                list="district-list"
+                value={form.district} 
+                onChange={(e) => setForm({ ...form, district: e.target.value })} 
+                required 
+              />
+              <datalist id="district-list">
+                {DISTRICTS.map((d) => <option key={d} value={d} />)}
+              </datalist>
+
+              <Input 
+                placeholder="City / Area *" 
+                value={form.city} 
+                onChange={(e) => setForm({ ...form, city: e.target.value })} 
+                required 
+              />
+              
+              <Input 
+                placeholder="Sub-district (Optional)" 
+                list="subdistrict-list"
+                value={form.subDistrict} 
+                onChange={(e) => setForm({ ...form, subDistrict: e.target.value })} 
+              />
+              <datalist id="subdistrict-list">
+                {SUB_DISTRICTS.map((d) => <option key={d} value={d} />)}
+              </datalist>
+
+              <Input 
+                placeholder="Post Office (Optional)" 
+                value={form.postOffice} 
+                onChange={(e) => setForm({ ...form, postOffice: e.target.value })} 
+              />
             </div>
           </div>
 
@@ -198,10 +228,12 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
               <Input
                 id="askingPrice"
                 label="Asking Price (BDT)"
-                type="number"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
                 placeholder="150000"
                 value={form.askingPrice}
-                onChange={(e) => setForm({ ...form, askingPrice: e.target.value })}
+                onChange={(e) => handlePriceChange("askingPrice", e.target.value)}
                 required
               />
             )}
@@ -209,10 +241,12 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
               <Input
                 id="finalPrice"
                 label={form.priceType === "fixed" ? "Fixed Price (BDT)" : "Final Paid Price (BDT)"}
-                type="number"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
                 placeholder="142000"
                 value={form.finalPrice}
-                onChange={(e) => setForm({ ...form, finalPrice: e.target.value })}
+                onChange={(e) => handlePriceChange("finalPrice", e.target.value)}
                 required
               />
             </div>
