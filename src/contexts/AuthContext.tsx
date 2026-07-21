@@ -13,6 +13,7 @@ import {
   createUserWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  getAdditionalUserInfo,
   type User,
 } from "firebase/auth";
 import { auth, googleProvider } from "@/lib/firebase";
@@ -113,8 +114,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let p = await getUserProfile(cred.user.uid);
     
     if (!p) {
-      const isNewUser = cred.user.metadata.creationTime === cred.user.metadata.lastSignInTime;
-      if (isNewUser) {
+      const additionalInfo = getAdditionalUserInfo(cred);
+      const isNewUser = additionalInfo?.isNewUser ?? true; // Default to true if missing to allow recreation
+      
+      if (isNewUser || !p) { // If profile doesn't exist, we just create it instead of hard blocking
         await createUserProfile(cred.user.uid, {
           email: cred.user.email ?? "",
           displayName: cred.user.displayName ?? "New Member",

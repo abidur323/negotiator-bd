@@ -51,15 +51,17 @@ export function ItemListingRow({ report }: ItemListingRowProps) {
       </div>
 
       <div className="flex items-center gap-6">
-        <div className="text-center">
-          <p className="text-xs text-muted">Asking</p>
-          <p className="font-semibold line-through opacity-60">
-            {formatCurrency(report.askingPrice)}
-          </p>
-        </div>
+        {report.priceType === "negotiated" && (
+          <div className="text-center">
+            <p className="text-xs text-muted">Asking</p>
+            <p className="font-semibold line-through opacity-60">
+              {formatCurrency(report.askingPrice)}
+            </p>
+          </div>
+        )}
         <div className="text-center">
           <p className="text-xs text-muted">
-            {report.priceType === "negotiated" ? "Negotiated" : "Final"}
+            {report.priceType === "negotiated" ? "Final" : "Fixed Price"}
           </p>
           <p className="text-lg font-bold text-emerald-600">
             {formatCurrency(report.finalPrice)}
