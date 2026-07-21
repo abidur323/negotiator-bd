@@ -251,6 +251,8 @@ export async function uploadReceipt(
   file: File,
   userId: string
 ): Promise<string> {
+  // Set max upload retry time to 5 seconds to prevent indefinite hanging
+  storage.maxUploadRetryTime = 5000;
   const storageRef = ref(storage, `receipts/${userId}/${Date.now()}_${file.name}`);
   await uploadBytes(storageRef, file);
   return getDownloadURL(storageRef);

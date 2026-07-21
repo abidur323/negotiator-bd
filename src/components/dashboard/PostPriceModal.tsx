@@ -87,7 +87,11 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
       setPhoto(null);
     } catch (err) {
       console.error(err);
-      alert("Failed to submit report: " + (err instanceof Error ? err.message : "Unknown error"));
+      
+      // Delay the alert slightly so React has time to re-render the button state
+      setTimeout(() => {
+        alert("Failed to submit report: " + (err instanceof Error ? err.message : "Unknown error"));
+      }, 50);
     } finally {
       setLoading(false);
     }
