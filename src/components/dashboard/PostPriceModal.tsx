@@ -47,26 +47,35 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
 
     setLoading(true);
     try {
+      const timeout = (ms: number, msg: string) =>
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error(msg)), ms));
+
       let photoUrl: string | undefined;
       if (photo) {
-        photoUrl = await uploadReceipt(photo, user.uid);
+        photoUrl = await Promise.race([
+          uploadReceipt(photo, user.uid),
+          timeout(10000, "Image upload timed out. Check your Firebase Storage configuration.")
+        ]);
       }
       
       const askP = form.priceType === "fixed" ? Number(form.finalPrice) : Number(form.askingPrice);
 
-      await submitPriceReport({
-        productName: form.productName,
-        marketLocation: loc,
-        shopName: form.shopName || undefined,
-        askingPrice: askP,
-        finalPrice: Number(form.finalPrice),
-        priceType: form.priceType,
-        photoUrl,
-        review: form.review || undefined,
-        submittedBy: user.uid,
-        submittedByName: profile.displayName,
-        region: profile.primaryRegion,
-      });
+      await Promise.race([
+        submitPriceReport({
+          productName: form.productName,
+          marketLocation: loc,
+          shopName: form.shopName || undefined,
+          askingPrice: askP,
+          finalPrice: Number(form.finalPrice),
+          priceType: form.priceType,
+          photoUrl,
+          review: form.review || undefined,
+          submittedBy: user.uid,
+          submittedByName: profile.displayName,
+          region: profile.primaryRegion,
+        }),
+        timeout(10000, "Database submission timed out. Check your internet connection or Firestore rules.")
+      ]);
       onClose();
       setForm({
         productName: "",
