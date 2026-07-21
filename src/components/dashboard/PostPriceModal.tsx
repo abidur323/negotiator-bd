@@ -81,9 +81,9 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
         review: "",
       });
       setPhoto(null);
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      alert("Failed to submit report: " + (err.message || "Unknown error"));
+      alert("Failed to submit report: " + (err instanceof Error ? err.message : "Unknown error"));
     } finally {
       setLoading(false);
     }

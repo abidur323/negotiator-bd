@@ -88,7 +88,7 @@ export async function updateUserProfile(
   uid: string,
   data: Partial<UserProfile>
 ): Promise<void> {
-  const rest: any = { ...data };
+  const rest: Record<string, unknown> = { ...data };
   delete rest.uid;
   delete rest.createdAt;
   Object.keys(rest).forEach((key) => rest[key] === undefined && delete rest[key]);
@@ -136,7 +136,7 @@ export async function getPriceReports(
 export async function submitPriceReport(
   data: Omit<PriceReport, "id" | "createdAt" | "voteCount" | "verificationStatus">
 ): Promise<string> {
-  const docData: any = {
+  const docData: Record<string, unknown> = {
     ...data,
     voteCount: 0,
     verificationStatus: "pending",
