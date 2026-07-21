@@ -88,9 +88,10 @@ export async function updateUserProfile(
   uid: string,
   data: Partial<UserProfile>
 ): Promise<void> {
-  const rest = { ...data };
+  const rest: any = { ...data };
   delete rest.uid;
   delete rest.createdAt;
+  Object.keys(rest).forEach((key) => rest[key] === undefined && delete rest[key]);
   await updateDoc(doc(db, "users", uid), rest);
 }
 
@@ -135,12 +136,15 @@ export async function getPriceReports(
 export async function submitPriceReport(
   data: Omit<PriceReport, "id" | "createdAt" | "voteCount" | "verificationStatus">
 ): Promise<string> {
-  const docRef = await addDoc(collection(db, "priceReports"), {
+  const docData: any = {
     ...data,
     voteCount: 0,
     verificationStatus: "pending",
     createdAt: serverTimestamp(),
-  });
+  };
+  Object.keys(docData).forEach((key) => docData[key] === undefined && delete docData[key]);
+
+  const docRef = await addDoc(collection(db, "priceReports"), docData);
   await updateDoc(doc(db, "users", data.submittedBy), {
     totalReports: increment(1),
   });
@@ -262,7 +266,9 @@ export async function getAdminSettings(): Promise<Record<string, unknown>> {
 export async function updateAdminSettings(
   data: Record<string, unknown>
 ): Promise<void> {
-  await setDoc(doc(db, "platform", "settings"), data, { merge: true });
+  const safeData = { ...data };
+  Object.keys(safeData).forEach((key) => safeData[key] === undefined && delete safeData[key]);
+  await setDoc(doc(db, "platform", "settings"), safeData, { merge: true });
 }
 
 export async function deleteUserAccount(uid: string): Promise<void> {

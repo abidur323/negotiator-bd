@@ -16,6 +16,7 @@ export default function SettingsPage() {
   const { profile, user, logout, refreshProfile } = useAuth();
   const { theme, setTheme } = useTheme();
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [form, setForm] = useState({
     username: "",
     displayName: "",
@@ -43,9 +44,12 @@ export default function SettingsPage() {
   const handleSaveProfile = async () => {
     if (!user) return;
     setSaving(true);
+    setSaved(false);
     try {
       await updateUserProfile(user.uid, form);
       await refreshProfile();
+      setSaved(true);
+      setTimeout(() => setSaved(false), 3000);
     } finally {
       setSaving(false);
     }
@@ -110,9 +114,12 @@ export default function SettingsPage() {
                     </div>
                   </div>
                 </div>
-                <Button onClick={handleSaveProfile} disabled={saving}>
-                  {saving ? "Saving..." : "Save Profile"}
-                </Button>
+                <div className="flex items-center gap-4">
+                  <Button onClick={handleSaveProfile} disabled={saving}>
+                    {saving ? "Saving..." : "Save Profile"}
+                  </Button>
+                  {saved && <span className="text-sm font-medium text-emerald-600 dark:text-emerald-400">✅ Saved successfully!</span>}
+                </div>
               </div>
             </Card>
 

@@ -13,14 +13,7 @@ interface PostPriceModalProps {
   onClose: () => void;
 }
 
-const MARKETS = [
-  "New Market, Dhaka",
-  "Bashundhara City",
-  "Multiplan Center",
-  "Chittagong New Market",
-  "Sylhet Zindabazar",
-  "Rajshahi Shaheb Bazar",
-];
+
 
 export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
   const { user, profile } = useAuth();
@@ -28,7 +21,10 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
     productName: "",
-    marketLocation: MARKETS[0],
+    district: "",
+    subDistrict: "",
+    city: "",
+    postOffice: "",
     shopName: "",
     priceType: "negotiated" as PriceType,
     askingPrice: "",
@@ -42,17 +38,27 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !profile) return;
+    
+    const loc = [form.postOffice, form.city, form.subDistrict, form.district].filter(Boolean).join(", ");
+    if (!loc) {
+      alert("Please provide at least a City and District.");
+      return;
+    }
+
     setLoading(true);
     try {
       let photoUrl: string | undefined;
       if (photo) {
         photoUrl = await uploadReceipt(photo, user.uid);
       }
+      
+      const askP = form.priceType === "fixed" ? Number(form.finalPrice) : Number(form.askingPrice);
+
       await submitPriceReport({
         productName: form.productName,
-        marketLocation: form.marketLocation,
+        marketLocation: loc,
         shopName: form.shopName || undefined,
-        askingPrice: Number(form.askingPrice),
+        askingPrice: askP,
         finalPrice: Number(form.finalPrice),
         priceType: form.priceType,
         photoUrl,
@@ -64,7 +70,10 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
       onClose();
       setForm({
         productName: "",
-        marketLocation: MARKETS[0],
+        district: "",
+        subDistrict: "",
+        city: "",
+        postOffice: "",
         shopName: "",
         priceType: "negotiated",
         askingPrice: "",
@@ -72,8 +81,9 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
         review: "",
       });
       setPhoto(null);
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      alert("Failed to submit report: " + (err.message || "Unknown error"));
     } finally {
       setLoading(false);
     }
@@ -81,10 +91,33 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
 
   const useCurrentLocation = () => {
     if (navigator.geolocation) {
+      setLoading(true);
       navigator.geolocation.getCurrentPosition(
-        () => setForm((f) => ({ ...f, marketLocation: "Current Location (GPS)" })),
-        () => alert("Could not get location. Please select manually.")
+        async (pos) => {
+          try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`);
+            const data = await res.json();
+            const addr = data.address || {};
+            setForm((f) => ({
+              ...f,
+              district: addr.state_district || addr.county || "",
+              subDistrict: addr.city_district || addr.suburb || addr.town || "",
+              city: addr.city || addr.village || "",
+              postOffice: addr.postcode || "",
+            }));
+          } catch (e) {
+            alert("Failed to reverse geocode location.");
+          } finally {
+            setLoading(false);
+          }
+        },
+        () => {
+          alert("Could not get location. Please select manually.");
+          setLoading(false);
+        }
       );
+    } else {
+      alert("Geolocation is not supported by your browser.");
     }
   };
 
@@ -109,20 +142,17 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
           />
 
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium">Market / Location</label>
-            <div className="flex gap-2">
-              <select
-                value={form.marketLocation}
-                onChange={(e) => setForm({ ...form, marketLocation: e.target.value })}
-                className="input-field flex-1"
-              >
-                {MARKETS.map((m) => (
-                  <option key={m} value={m}>{m}</option>
-                ))}
-              </select>
-              <Button type="button" variant="secondary" onClick={useCurrentLocation}>
-                <MapPin className="h-4 w-4" />
+            <div className="flex items-center justify-between">
+              <label className="block text-sm font-medium">Market / Location</label>
+              <Button type="button" variant="secondary" size="sm" className="h-8 gap-1" onClick={useCurrentLocation} disabled={loading}>
+                <MapPin className="h-3 w-3" /> Auto-fill GPS
               </Button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Input placeholder="District *" value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })} required />
+              <Input placeholder="City / Area *" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} required />
+              <Input placeholder="Sub-district (Optional)" value={form.subDistrict} onChange={(e) => setForm({ ...form, subDistrict: e.target.value })} />
+              <Input placeholder="Post Office (Optional)" value={form.postOffice} onChange={(e) => setForm({ ...form, postOffice: e.target.value })} />
             </div>
           </div>
 
@@ -155,37 +185,54 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <Input
-              id="askingPrice"
-              label="Asking Price (BDT)"
-              type="number"
-              placeholder="150000"
-              value={form.askingPrice}
-              onChange={(e) => setForm({ ...form, askingPrice: e.target.value })}
-              required
-            />
-            <Input
-              id="finalPrice"
-              label="Final Paid Price (BDT)"
-              type="number"
-              placeholder="142000"
-              value={form.finalPrice}
-              onChange={(e) => setForm({ ...form, finalPrice: e.target.value })}
-              required
-            />
+            {form.priceType === "negotiated" && (
+              <Input
+                id="askingPrice"
+                label="Asking Price (BDT)"
+                type="number"
+                placeholder="150000"
+                value={form.askingPrice}
+                onChange={(e) => setForm({ ...form, askingPrice: e.target.value })}
+                required
+              />
+            )}
+            <div className={form.priceType === "fixed" ? "col-span-2" : ""}>
+              <Input
+                id="finalPrice"
+                label={form.priceType === "fixed" ? "Fixed Price (BDT)" : "Final Paid Price (BDT)"}
+                type="number"
+                placeholder="142000"
+                value={form.finalPrice}
+                onChange={(e) => setForm({ ...form, finalPrice: e.target.value })}
+                required
+              />
+            </div>
           </div>
 
           <div className="space-y-1.5">
             <label className="block text-sm font-medium">Photo / Receipt (Optional)</label>
-            <div
-              onClick={() => fileRef.current?.click()}
-              className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed border-gray-300 p-6 transition hover:border-primary dark:border-border-dark"
-            >
-              <Upload className="h-8 w-8 text-muted" />
-              <p className="text-sm text-muted">
-                {photo ? photo.name : "Click to upload product photo or receipt"}
-              </p>
-            </div>
+            {!photo ? (
+              <div
+                onClick={() => fileRef.current?.click()}
+                className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed border-gray-300 p-6 transition hover:border-primary dark:border-border-dark"
+              >
+                <Upload className="h-8 w-8 text-muted" />
+                <p className="text-sm text-muted">Click to upload product photo or receipt</p>
+              </div>
+            ) : (
+              <div className="relative overflow-hidden rounded-lg border border-gray-200 bg-gray-50 p-2 dark:border-border-dark dark:bg-gray-800">
+                <img src={URL.createObjectURL(photo)} alt="Preview" className="max-h-40 w-full object-contain rounded-md" />
+                <Button 
+                  type="button" 
+                  variant="danger" 
+                  size="sm" 
+                  className="absolute right-4 top-4"
+                  onClick={() => setPhoto(null)}
+                >
+                  Remove
+                </Button>
+              </div>
+            )}
             <input
               ref={fileRef}
               type="file"
