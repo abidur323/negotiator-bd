@@ -1,17 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { PlusCircle } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { MetricCards } from "@/components/dashboard/MetricCards";
 import { MarketTrends } from "@/components/dashboard/MarketTrends";
 import { ItemListingRow } from "@/components/dashboard/ItemListingRow";
 import { LocalLeaderboard } from "@/components/dashboard/LocalLeaderboard";
-import { PostPriceModal } from "@/components/dashboard/PostPriceModal";
-import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { useAuth } from "@/contexts/AuthContext";
 import {
   getPlatformMetrics,
   getPriceReports,
@@ -20,10 +15,7 @@ import {
 import type { PriceReport, LeaderboardEntry } from "@/types";
 
 export function Dashboard() {
-  const { user } = useAuth();
-  const router = useRouter();
   const [tab, setTab] = useState<"verified" | "pending">("verified");
-  const [modalOpen, setModalOpen] = useState(false);
   const [metrics, setMetrics] = useState({ activeMembers: 0, totalPriceReports: 0 });
   const [reports, setReports] = useState<PriceReport[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
@@ -69,7 +61,7 @@ export function Dashboard() {
             totalPriceReports={metrics.totalPriceReports}
           />
 
-          <MarketTrends reports={reports} />
+          <MarketTrends reports={reports.filter(r => r.verificationStatus !== "rejected")} />
 
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="space-y-4 lg:col-span-2">
@@ -102,26 +94,21 @@ export function Dashboard() {
                   </p>
                 )}
                 {filtered.map((report) => (
-                  <ItemListingRow key={report.id} report={report} />
+                  <ItemListingRow 
+                    key={report.id} 
+                    report={report} 
+                    onDelete={(id) => setReports(prev => prev.filter(r => r.id !== id))}
+                  />
                 ))}
               </div>
             </div>
 
             <div className="space-y-4">
               <LocalLeaderboard entries={leaderboard} />
-              <Button
-                className="w-full gap-2 py-3 text-base"
-                onClick={() => user ? setModalOpen(true) : router.push("/auth/login")}
-              >
-                <PlusCircle className="h-5 w-5" />
-                Post a Price
-              </Button>
             </div>
           </div>
         </div>
       </div>
-
-      <PostPriceModal open={modalOpen} onClose={() => setModalOpen(false)} />
     </MainLayout>
   );
 }

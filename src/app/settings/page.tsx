@@ -14,7 +14,7 @@ import { compressImage } from "@/lib/utils";
 const REGIONS = ["Dhaka", "Chittagong", "Sylhet", "Rajshahi", "Khulna", "Barishal", "Rangpur", "Mymensingh"];
 
 export default function SettingsPage() {
-  const { profile, user, logout, refreshProfile } = useAuth();
+  const { profile, user, logout, refreshProfile, resetPassword } = useAuth();
   const { theme, setTheme } = useTheme();
   const fileRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
@@ -81,6 +81,19 @@ export default function SettingsPage() {
     if (!user || !confirm("Are you sure? This action cannot be undone.")) return;
     await deleteUserAccount(user.uid);
     await logout();
+  };
+
+  const handleChangePassword = async () => {
+    if (!profile?.email) {
+      alert("No email associated with this account.");
+      return;
+    }
+    try {
+      await resetPassword(profile.email);
+      alert("A password reset link has been sent to your email.");
+    } catch (err: any) {
+      alert("Failed to send password reset email: " + err.message);
+    }
   };
 
   return (
@@ -168,7 +181,7 @@ export default function SettingsPage() {
                 <Input id="email" label="Email" type="email" value={profile?.email ?? ""} readOnly />
                 <Input id="phone" label="Phone" type="tel" placeholder="+880 1XXX-XXXXXX" />
                 <Toggle label="Multi-Factor Authentication" checked={false} onChange={() => {}} />
-                <Button variant="secondary">Change Password</Button>
+                <Button variant="secondary" onClick={handleChangePassword}>Change Password</Button>
               </div>
             </Card>
 

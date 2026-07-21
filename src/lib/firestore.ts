@@ -108,6 +108,11 @@ export async function getAllUsers(): Promise<UserProfile[]> {
 
 // ─── Price Reports ───────────────────────────────────────
 
+export async function deletePriceReport(id: string): Promise<void> {
+  const ref = doc(db, "reports", id);
+  await deleteDoc(ref);
+}
+
 export async function getPriceReports(
   status?: "verified" | "pending"
 ): Promise<PriceReport[]> {

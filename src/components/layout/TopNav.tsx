@@ -2,15 +2,20 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Search, Bell, ChevronDown, Settings, LogOut, User, ShieldAlert } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Search, Bell, ChevronDown, Settings, LogOut, User, ShieldAlert, PlusCircle } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
 import { useAuth } from "@/contexts/AuthContext";
+import { Button } from "@/components/ui/Button";
+import { PostPriceModal } from "@/components/dashboard/PostPriceModal";
 
 export function TopNav() {
   const { profile, user, logout } = useAuth();
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
 
   const [imgError, setImgError] = useState(false);
 
@@ -45,6 +50,17 @@ export function TopNav() {
                <p className="text-sm text-gray-500 dark:text-gray-400">No new notifications</p>
             </div>
           )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button 
+            size="sm"
+            className="hidden sm:flex gap-1.5 px-3 py-1.5"
+            onClick={() => user ? setModalOpen(true) : router.push("/auth/login")}
+          >
+            <PlusCircle className="h-4 w-4" />
+            <span className="text-sm">Post a Price</span>
+          </Button>
         </div>
 
         <div className="relative">
@@ -114,6 +130,8 @@ export function TopNav() {
           )}
         </div>
       </div>
+      
+      <PostPriceModal open={modalOpen} onClose={() => setModalOpen(false)} />
     </header>
   );
 }
