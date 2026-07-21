@@ -21,6 +21,7 @@ export function TopNav() {
   const [imgError, setImgError] = useState(false);
 
   return (
+    <>
     <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/80 backdrop-blur-md dark:border-border-dark dark:bg-gray-900/80">
       <div className="flex h-16 items-center gap-4 px-6">
         <Link href="/">
@@ -131,8 +132,8 @@ export function TopNav() {
           )}
         </div>
       </div>
-      
-      <PostPriceModal open={modalOpen} onClose={() => setModalOpen(false)} />
     </header>
+    <PostPriceModal open={modalOpen} onClose={() => setModalOpen(false)} />
+    </>
   );
 }
