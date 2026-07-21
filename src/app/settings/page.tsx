@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTheme } from "next-themes";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card } from "@/components/ui/Card";
@@ -9,12 +9,14 @@ import { Button } from "@/components/ui/Button";
 import { Toggle } from "@/components/ui/Toggle";
 import { useAuth } from "@/contexts/AuthContext";
 import { updateUserProfile, deleteUserAccount } from "@/lib/firestore";
+import { compressImage } from "@/lib/utils";
 
 const REGIONS = ["Dhaka", "Chittagong", "Sylhet", "Rajshahi", "Khulna", "Barishal", "Rangpur", "Mymensingh"];
 
 export default function SettingsPage() {
   const { profile, user, logout, refreshProfile } = useAuth();
   const { theme, setTheme } = useTheme();
+  const fileRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [form, setForm] = useState({
@@ -22,6 +24,7 @@ export default function SettingsPage() {
     displayName: "",
     bio: "",
     primaryRegion: "Dhaka",
+    avatarUrl: "",
     notifications: {
       productAlerts: true,
       marketUpdates: true,
@@ -36,6 +39,7 @@ export default function SettingsPage() {
         displayName: profile.displayName,
         bio: profile.bio,
         primaryRegion: profile.primaryRegion,
+        avatarUrl: profile.avatarUrl || "",
         notifications: profile.notifications,
       });
     }
@@ -50,6 +54,20 @@ export default function SettingsPage() {
       await refreshProfile();
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setSaving(true);
+      const base64 = await compressImage(file);
+      setForm(prev => ({ ...prev, avatarUrl: base64 }));
+    } catch (err) {
+      alert("Failed to process image.");
     } finally {
       setSaving(false);
     }
@@ -74,10 +92,23 @@ export default function SettingsPage() {
             <Card title="Public Profile">
               <div className="space-y-4">
                 <div className="flex items-center gap-4">
-                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary text-2xl font-bold text-white">
-                    {form.displayName.charAt(0) || "U"}
+                  <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-primary text-2xl font-bold text-white">
+                    {form.avatarUrl ? (
+                      <img src={form.avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
+                    ) : (
+                      form.displayName.charAt(0) || "U"
+                    )}
                   </div>
-                  <Button variant="secondary" size="sm">Change Avatar</Button>
+                  <Button variant="secondary" size="sm" onClick={() => fileRef.current?.click()} disabled={saving}>
+                    {saving ? "Processing..." : "Change Avatar"}
+                  </Button>
+                  <input 
+                    type="file" 
+                    ref={fileRef} 
+                    accept="image/*" 
+                    className="hidden" 
+                    onChange={handleAvatarChange} 
+                  />
                 </div>
                 <Input
                   id="username"

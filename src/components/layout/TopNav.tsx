@@ -59,8 +59,12 @@ export function TopNav() {
                 onClick={() => setMenuOpen(!menuOpen)}
                 className="flex items-center gap-2 rounded-lg p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800"
               >
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-white">
-                  {profile?.displayName?.charAt(0) ?? "U"}
+                <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-primary text-sm font-semibold text-white">
+                  {profile?.avatarUrl ? (
+                    <img src={profile.avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
+                  ) : (
+                    profile?.displayName?.charAt(0) ?? "U"
+                  )}
                 </div>
                 <ChevronDown className="h-4 w-4 text-muted" />
               </button>
