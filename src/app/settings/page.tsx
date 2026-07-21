@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useState, useEffect, useRef } from "react";
@@ -70,7 +71,7 @@ export default function SettingsPage() {
       const base64 = await compressImage(file);
       setForm(prev => ({ ...prev, avatarUrl: base64 }));
       setImgError(false); // Reset error state on new image
-    } catch (err) {
+    } catch {
       alert("Failed to process image.");
     } finally {
       setSaving(false);
@@ -91,8 +92,8 @@ export default function SettingsPage() {
     try {
       await resetPassword(profile.email);
       alert("A password reset link has been sent to your email.");
-    } catch (err: any) {
-      alert("Failed to send password reset email: " + err.message);
+    } catch (err: unknown) {
+      alert("Failed to send password reset email: " + (err instanceof Error ? err.message : "Unknown error"));
     }
   };
 

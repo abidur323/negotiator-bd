@@ -33,7 +33,7 @@ export function ItemListingRow({ report, onDelete }: ItemListingRowProps) {
     try {
       await deletePriceReport(report.id);
       onDelete?.(report.id);
-    } catch (e) {
+    } catch {
       alert("Failed to delete report.");
       setDeleting(false);
     }

@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useState, useRef } from "react";
@@ -116,7 +117,7 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
               city: addr.city || addr.village || "",
               postOffice: addr.postcode || "",
             }));
-          } catch (e) {
+          } catch {
             alert("Failed to reverse geocode location.");
           } finally {
             setLoading(false);
