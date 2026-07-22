@@ -100,8 +100,13 @@ export default function SettingsPage() {
       await deleteUserAccount(user.uid); // Cascade delete all firestore data
       await user.delete(); // Delete the firebase auth user credential
       await logout(); // Clear local state
-    } catch (err) {
-      alert("Failed to completely delete account. You may need to log in again to verify your identity. " + (err instanceof Error ? err.message : ""));
+    } catch (err: unknown) {
+      if (err instanceof Error && err.message.includes("auth/requires-recent-login")) {
+        alert("Your profile and all associated data have been permanently deleted! However, for security reasons, Google requires a recent login to wipe your login credentials. You have been logged out. If you wish to completely wipe your credentials, log back in and click Delete Account again.");
+        await logout();
+      } else {
+        alert("Failed to completely delete account. " + (err instanceof Error ? err.message : ""));
+      }
     }
   };
 
