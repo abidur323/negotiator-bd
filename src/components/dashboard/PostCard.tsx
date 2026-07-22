@@ -120,9 +120,10 @@ export function PostCard({ report, onDelete }: PostCardProps) {
       // Refresh comments
       const fresh = await getComments(report.id);
       setComments(fresh);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Comment post/fetch failed:", error);
-      alert("Failed to post comment. Reason: " + (error?.message || "Unknown error"));
+      const msg = error instanceof Error ? error.message : "Unknown error";
+      alert("Failed to post comment. Reason: " + msg);
     } finally {
       setSubmittingComment(false);
     }
