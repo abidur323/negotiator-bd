@@ -95,9 +95,14 @@ export default function SettingsPage() {
   };
 
   const handleDeleteAccount = async () => {
-    if (!user || !confirm("Are you sure? This action cannot be undone.")) return;
-    await deleteUserAccount(user.uid);
-    await logout();
+    if (!user || !confirm("Are you sure? This action cannot be undone and will permanently delete all your data.")) return;
+    try {
+      await deleteUserAccount(user.uid); // Cascade delete all firestore data
+      await user.delete(); // Delete the firebase auth user credential
+      await logout(); // Clear local state
+    } catch (err) {
+      alert("Failed to completely delete account. You may need to log in again to verify your identity. " + (err instanceof Error ? err.message : ""));
+    }
   };
 
   const handleChangePassword = async () => {

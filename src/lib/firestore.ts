@@ -105,6 +105,20 @@ export async function getAllUsers(): Promise<UserProfile[]> {
 export async function deletePriceReport(id: string): Promise<void> {
   const ref = doc(db, "priceReports", id);
   await deleteDoc(ref);
+  
+  // Delete associated comments
+  const commentsQ = query(collection(db, "comments"), where("postId", "==", id));
+  const commentsSnap = await getDocs(commentsQ);
+  for (const doc of commentsSnap.docs) {
+    await deleteDoc(doc.ref);
+  }
+  
+  // Delete associated notifications
+  const notifsQ = query(collection(db, "notifications"), where("postId", "==", id));
+  const notifsSnap = await getDocs(notifsQ);
+  for (const doc of notifsSnap.docs) {
+    await deleteDoc(doc.ref);
+  }
 }
 
 export async function getPriceReports(
@@ -188,7 +202,8 @@ export async function toggleVote(reportId: string, userId: string, voteType: "up
     triggerNotification = true;
   }
 
-  await updateDoc(ref, { upvotedBy, downvotedBy });
+  const voteCount = upvotedBy.length - downvotedBy.length;
+  await updateDoc(ref, { upvotedBy, downvotedBy, voteCount });
 
   if (triggerNotification) {
     const actorSnap = await getDoc(doc(db, "users", userId));
@@ -276,13 +291,25 @@ export async function addComment(data: Omit<import("@/types").Comment, "id" | "c
 }
 
 export async function deleteComment(commentId: string, postId: string): Promise<void> {
+  // Find all replies to this comment
+  const repliesQ = query(collection(db, "comments"), where("parentId", "==", commentId));
+  const repliesSnap = await getDocs(repliesQ);
+  
+  // Delete replies
+  for (const doc of repliesSnap.docs) {
+    await deleteDoc(doc.ref);
+  }
+
+  // Delete the comment itself
   await deleteDoc(doc(db, "comments", commentId));
   
+  // Update post comment count (subtract 1 for comment + num replies)
+  const totalDeleted = 1 + repliesSnap.size;
   const postRef = doc(db, "priceReports", postId);
   const postSnap = await getDoc(postRef);
   if (postSnap.exists()) {
     await updateDoc(postRef, {
-      commentCount: increment(-1)
+      commentCount: increment(-totalDeleted)
     });
   }
 }
@@ -400,5 +427,28 @@ export async function updateAdminSettings(
 }
 
 export async function deleteUserAccount(uid: string): Promise<void> {
+  // 1. Delete all price reports submitted by this user
+  const reportsQ = query(collection(db, "priceReports"), where("submittedBy", "==", uid));
+  const reportsSnap = await getDocs(reportsQ);
+  for (const doc of reportsSnap.docs) {
+    await deletePriceReport(doc.id); // Re-use our cascading delete!
+  }
+
+  // 2. Delete all comments authored by this user
+  const commentsQ = query(collection(db, "comments"), where("authorId", "==", uid));
+  const commentsSnap = await getDocs(commentsQ);
+  for (const doc of commentsSnap.docs) {
+    // Delete comment and replies, and decrement post count
+    await deleteComment(doc.id, doc.data().postId);
+  }
+
+  // 3. Delete all notifications where the user is the recipient
+  const notifsQ = query(collection(db, "notifications"), where("userId", "==", uid));
+  const notifsSnap = await getDocs(notifsQ);
+  for (const doc of notifsSnap.docs) {
+    await deleteDoc(doc.ref);
+  }
+
+  // 4. Finally delete the user profile document
   await deleteDoc(doc(db, "users", uid));
 }
