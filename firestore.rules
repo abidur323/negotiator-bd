@@ -32,7 +32,15 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isAuth();
       allow update: if isAuth();
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() || isOwner(resource.data.submittedBy);
+    }
+
+    // Comments
+    match /comments/{commentId} {
+      allow read: if true;
+      allow create: if isAuth();
+      allow update: if isOwner(resource.data.authorId) || isAdmin();
+      allow delete: if isOwner(resource.data.authorId) || isAdmin();
     }
 
     // Platform settings (admin only)

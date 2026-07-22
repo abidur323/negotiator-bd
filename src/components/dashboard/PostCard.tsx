@@ -75,7 +75,8 @@ export function PostCard({ report, onDelete }: PostCardProps) {
 
     try {
       await toggleVote(report.id, user.uid, newVote);
-    } catch {
+    } catch (error) {
+      console.error("Vote failed:", error);
       // Revert if failed (simplified for this scope)
       alert("Failed to register vote.");
       setOptimisticVote(optimisticVote);
@@ -89,7 +90,8 @@ export function PostCard({ report, onDelete }: PostCardProps) {
     try {
       await deletePriceReport(report.id);
       onDelete?.(report.id);
-    } catch {
+    } catch (error) {
+      console.error("Delete failed:", error);
       alert("Failed to delete report.");
       setDeleting(false);
     }
@@ -118,8 +120,9 @@ export function PostCard({ report, onDelete }: PostCardProps) {
       // Refresh comments
       const fresh = await getComments(report.id);
       setComments(fresh);
-    } catch {
-      alert("Failed to post comment.");
+    } catch (error: any) {
+      console.error("Comment post/fetch failed:", error);
+      alert("Failed to post comment. Reason: " + (error?.message || "Unknown error"));
     } finally {
       setSubmittingComment(false);
     }
