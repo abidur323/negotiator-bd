@@ -9,8 +9,8 @@ import { toggleVote, deletePriceReport, addComment, deleteComment } from "@/lib/
 import type { PriceReport, Comment } from "@/types";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/Button";
+import { collection, onSnapshot, query, where, orderBy, doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { doc, getDoc } from "firebase/firestore";
 
 const toDate = (val: unknown): Date => {
   if (val && typeof (val as { toDate?: () => Date }).toDate === "function") return (val as { toDate: () => Date }).toDate();
