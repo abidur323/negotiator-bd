@@ -90,9 +90,10 @@ export function PostCard({ report, onDelete }: PostCardProps) {
     try {
       await deletePriceReport(report.id);
       onDelete?.(report.id);
-    } catch (error) {
+    } catch (error: unknown) {
       console.error("Delete failed:", error);
-      alert("Failed to delete report.");
+      const msg = error instanceof Error ? error.message : "Unknown error";
+      alert("Failed to delete report. Reason: " + msg);
       setDeleting(false);
     }
   };
