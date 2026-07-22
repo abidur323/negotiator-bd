@@ -10,7 +10,8 @@ import type { PriceReport, Comment } from "@/types";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { collection, onSnapshot, query, where, orderBy } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
+import { sendEmailVerification } from "firebase/auth";
 
 const toDate = (val: unknown): Date => {
   if (val && typeof (val as { toDate?: () => Date }).toDate === "function") return (val as { toDate: () => Date }).toDate();
@@ -43,6 +44,7 @@ export function PostCard({ report, onDelete }: PostCardProps) {
   const [replyTo, setReplyTo] = useState<{ id: string, name: string } | null>(null);
   const commentInputRef = useRef<HTMLTextAreaElement>(null);
   const [showVerifyModal, setShowVerifyModal] = useState(false);
+  const [sendingEmail, setSendingEmail] = useState(false);
 
   const isVerifiedUser = profile?.isEmailVerified === true;
 
@@ -177,6 +179,20 @@ export function PostCard({ report, onDelete }: PostCardProps) {
     } catch (error) {
       console.error("Failed to delete comment:", error);
       alert("Failed to delete comment.");
+    }
+  };
+
+  const handleSendVerification = async () => {
+    if (!auth.currentUser) return;
+    setSendingEmail(true);
+    try {
+      await sendEmailVerification(auth.currentUser);
+      alert("Verification email sent! Please check your inbox or spam folder.");
+      setShowVerifyModal(false);
+    } catch (error: any) {
+      alert("Error sending verification email: " + (error.message || "Please try again later."));
+    } finally {
+      setSendingEmail(false);
     }
   };
 
@@ -445,21 +461,24 @@ export function PostCard({ report, onDelete }: PostCardProps) {
       </div>
 
       {/* Verify Email Modal */}
-      {showVerifyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl shadow-xl overflow-hidden p-6 space-y-4 text-center border border-gray-200 dark:border-gray-800">
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white">Verify Your Account</h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              You must verify your email address before you can upvote, comment, or reply on Negotiator BD.
-            </p>
-            <div className="pt-4 flex flex-col gap-2">
-              <Button onClick={() => setShowVerifyModal(false)} className="w-full">
-                Got it
-              </Button>
-            </div>
+    {showVerifyModal && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl shadow-xl overflow-hidden p-6 space-y-4 text-center border border-gray-200 dark:border-gray-800">
+          <h3 className="text-xl font-bold text-gray-900 dark:text-white">Verify Your Account</h3>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            You must verify your email address before you can upvote, comment, or reply on Negotiator BD.
+          </p>
+          <div className="pt-4 flex flex-col gap-2">
+            <Button onClick={handleSendVerification} className="w-full" disabled={sendingEmail}>
+              {sendingEmail ? "Sending..." : "Send Verification Link"}
+            </Button>
+            <Button variant="outline" onClick={() => setShowVerifyModal(false)} className="w-full">
+              Maybe Later
+            </Button>
           </div>
         </div>
-      )}
+      </div>
+    )}
     </div>
   );
 }

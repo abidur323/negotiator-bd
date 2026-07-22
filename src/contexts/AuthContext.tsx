@@ -84,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const isVerified = u.emailVerified || u.providerData.some(provider => provider.providerId === 'google.com');
           if (p && p.isEmailVerified !== isVerified) {
             await updateUserProfile(u.uid, { isEmailVerified: isVerified });
-            p.isEmailVerified = isVerified;
+            p = { ...p, isEmailVerified: isVerified };
           }
           
           setUser(u);
