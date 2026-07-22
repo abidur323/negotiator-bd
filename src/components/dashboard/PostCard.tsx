@@ -9,8 +9,8 @@ import { toggleVote, deletePriceReport, addComment, deleteComment } from "@/lib/
 import type { PriceReport, Comment } from "@/types";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/Button";
-import { collection, onSnapshot, query, where, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { doc, getDoc } from "firebase/firestore";
 
 const toDate = (val: unknown): Date => {
   if (val && typeof (val as { toDate?: () => Date }).toDate === "function") return (val as { toDate: () => Date }).toDate();
@@ -29,11 +29,8 @@ export function PostCard({ report, onDelete }: PostCardProps) {
   const upvotedBy = report.upvotedBy || [];
   const downvotedBy = report.downvotedBy || [];
   
-  const [optimisticVote, setOptimisticVote] = useState<"up" | "down" | "none">(
-    user ? (upvotedBy.includes(user.uid) ? "up" : downvotedBy.includes(user.uid) ? "down" : "none") : "none"
-  );
-  
-  const [score, setScore] = useState(upvotedBy.length - downvotedBy.length);
+  const currentVote = user ? (upvotedBy.includes(user.uid) ? "up" : downvotedBy.includes(user.uid) ? "down" : "none") : "none";
+  const score = upvotedBy.length - downvotedBy.length;
   const [deleting, setDeleting] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [comments, setComments] = useState<Comment[]>([]);
@@ -42,6 +39,7 @@ export function PostCard({ report, onDelete }: PostCardProps) {
   const [loadingComments, setLoadingComments] = useState(false);
   const [replyTo, setReplyTo] = useState<{ id: string, name: string } | null>(null);
   const commentInputRef = useRef<HTMLTextAreaElement>(null);
+  const [authorAvatars, setAuthorAvatars] = useState<Record<string, string>>({});
 
   const canDelete = user?.uid === report.submittedBy || profile?.role === "admin" || profile?.role === "moderator";
 
@@ -55,12 +53,24 @@ export function PostCard({ report, onDelete }: PostCardProps) {
         orderBy("createdAt", "asc")
       );
       
-      const unsub = onSnapshot(q, (snap) => {
+      const unsub = onSnapshot(q, async (snap) => {
         const data = snap.docs.map(d => ({
           id: d.id,
           ...d.data(),
           createdAt: toDate(d.data().createdAt)
         })) as Comment[];
+        
+        // Fetch missing or updated avatars
+        const uniqueAuthors = Array.from(new Set(data.map(c => c.authorId)));
+        const avatars: Record<string, string> = {};
+        await Promise.all(uniqueAuthors.map(async (uid) => {
+          const docSnap = await getDoc(doc(db, "users", uid));
+          if (docSnap.exists()) {
+            avatars[uid] = docSnap.data().avatarUrl || "";
+          }
+        }));
+        
+        setAuthorAvatars(avatars);
         setComments(data);
         setLoadingComments(false);
       }, (err) => {
@@ -77,31 +87,19 @@ export function PostCard({ report, onDelete }: PostCardProps) {
       return;
     }
     
-    let newVote = optimisticVote;
-    let scoreChange = 0;
+    let newVote = currentVote;
 
-    if (optimisticVote === type) {
+    if (currentVote === type) {
       newVote = "none";
-      scoreChange = type === "up" ? -1 : 1;
     } else {
-      if (optimisticVote === "none") {
-        scoreChange = type === "up" ? 1 : -1;
-      } else {
-        scoreChange = type === "up" ? 2 : -2;
-      }
       newVote = type;
     }
-
-    setOptimisticVote(newVote);
-    setScore(prev => prev + scoreChange);
 
     try {
       await toggleVote(report.id, user.uid, newVote);
     } catch (error) {
       console.error("Vote failed:", error);
       alert("Failed to register vote.");
-      setOptimisticVote(optimisticVote);
-      setScore(prev => prev - scoreChange);
     }
   };
 
@@ -183,18 +181,18 @@ export function PostCard({ report, onDelete }: PostCardProps) {
       <div className="flex w-12 shrink-0 flex-col items-center gap-1 bg-gray-50 p-2 py-3 dark:bg-gray-800/50">
         <button 
           onClick={() => handleVote("up")}
-          className={`rounded p-1 transition ${optimisticVote === "up" ? "text-orange-500 hover:bg-orange-100 dark:hover:bg-orange-500/20" : "text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"}`}
+          className={`rounded p-1 transition ${currentVote === "up" ? "text-orange-500 hover:bg-orange-100 dark:hover:bg-orange-500/20" : "text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"}`}
         >
-          <ArrowBigUp className={`h-6 w-6 ${optimisticVote === "up" ? "fill-orange-500" : ""}`} />
+          <ArrowBigUp className={`h-6 w-6 ${currentVote === "up" ? "fill-orange-500" : ""}`} />
         </button>
-        <span className={`text-sm font-bold ${optimisticVote === "up" ? "text-orange-500" : optimisticVote === "down" ? "text-indigo-500" : "text-gray-700 dark:text-gray-300"}`}>
+        <span className={`text-sm font-bold ${currentVote === "up" ? "text-orange-500" : currentVote === "down" ? "text-indigo-500" : "text-gray-700 dark:text-gray-300"}`}>
           {score}
         </span>
         <button 
           onClick={() => handleVote("down")}
-          className={`rounded p-1 transition ${optimisticVote === "down" ? "text-indigo-500 hover:bg-indigo-100 dark:hover:bg-indigo-500/20" : "text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"}`}
+          className={`rounded p-1 transition ${currentVote === "down" ? "text-indigo-500 hover:bg-indigo-100 dark:hover:bg-indigo-500/20" : "text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"}`}
         >
-          <ArrowBigDown className={`h-6 w-6 ${optimisticVote === "down" ? "fill-indigo-500" : ""}`} />
+          <ArrowBigDown className={`h-6 w-6 ${currentVote === "down" ? "fill-indigo-500" : ""}`} />
         </button>
       </div>
 
@@ -371,9 +369,9 @@ export function PostCard({ report, onDelete }: PostCardProps) {
                 {topLevelComments.map((comment) => (
                   <div key={comment.id} className="flex flex-col gap-3">
                     <div className="flex gap-3">
-                      <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
-                         {comment.authorAvatarUrl ? (
-                           <img src={comment.authorAvatarUrl} alt="" className="h-full w-full object-cover" />
+                        <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+                         {(authorAvatars[comment.authorId] || comment.authorAvatarUrl) ? (
+                           <img src={authorAvatars[comment.authorId] || comment.authorAvatarUrl} alt="" className="h-full w-full object-cover" />
                          ) : (
                            <div className="flex h-full items-center justify-center font-bold text-gray-500">
                               {comment.authorName.charAt(0)}
@@ -409,8 +407,8 @@ export function PostCard({ report, onDelete }: PostCardProps) {
                         {getReplies(comment.id).map(reply => (
                            <div key={reply.id} className="flex gap-3 pl-3">
                              <div className="h-6 w-6 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700 mt-1">
-                                {reply.authorAvatarUrl ? (
-                                  <img src={reply.authorAvatarUrl} alt="" className="h-full w-full object-cover" />
+                                {(authorAvatars[reply.authorId] || reply.authorAvatarUrl) ? (
+                                  <img src={authorAvatars[reply.authorId] || reply.authorAvatarUrl} alt="" className="h-full w-full object-cover" />
                                 ) : (
                                   <div className="flex h-full items-center justify-center text-xs font-bold text-gray-500">
                                      {reply.authorName.charAt(0)}
