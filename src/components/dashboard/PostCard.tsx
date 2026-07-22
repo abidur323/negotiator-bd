@@ -161,7 +161,7 @@ export function PostCard({ report, onDelete }: PostCardProps) {
   const topLevelComments = comments.filter(c => !c.parentId);
   const getReplies = (parentId: string) => comments.filter(c => c.parentId === parentId);
 
-  const displayCommentCount = report.commentCount || 0;
+  const displayCommentCount = showComments ? comments.length : Math.max(report.commentCount || 0, comments.length);
 
   return (
     <div className={`flex flex-row overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition hover:border-gray-300 dark:border-border-dark dark:bg-gray-900 ${deleting ? "opacity-50 pointer-events-none" : ""}`}>
