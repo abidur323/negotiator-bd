@@ -28,6 +28,26 @@ export default function AdminUsersPage() {
         getAllUsers(),
         import("@/lib/firestore").then(m => m.getPriceReports())
       ]);
+      const userIds = new Set(usersData.map(u => u.uid));
+      reportsData.forEach(report => {
+        if (!userIds.has(report.submittedBy)) {
+          usersData.push({
+            uid: report.submittedBy,
+            email: "Missing Profile",
+            displayName: report.submittedByName || "Unknown User",
+            username: "unknown",
+            bio: "",
+            avatarUrl: "",
+            role: "member",
+            primaryRegion: "",
+            totalReports: 0,
+            notifications: { productAlerts: false, marketUpdates: false, moderationNotices: false },
+            createdAt: new Date(),
+          });
+          userIds.add(report.submittedBy);
+        }
+      });
+      
       setUsers(usersData);
       setAllReports(reportsData);
     } catch (err) {

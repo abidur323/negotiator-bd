@@ -56,23 +56,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (u) {
         let p = await getUserProfile(u.uid);
         if (!p) {
-          // Check if this is a brand new account or a deleted account
-          const isNewUser = u.metadata.creationTime === u.metadata.lastSignInTime;
-          
-          if (isNewUser) {
-            await createUserProfile(u.uid, {
-              email: u.email ?? "",
-              displayName: u.displayName ?? "New Member",
-              avatarUrl: u.photoURL ?? "",
-            });
-            p = await getUserProfile(u.uid);
-          } else {
-            // User exists in Auth but document was deleted by Admin!
-            await signOut(auth);
-            setUser(null);
-            setProfile(null);
-            return;
-          }
+          // If profile is missing for ANY reason (new user, legacy user, etc), create it!
+          await createUserProfile(u.uid, {
+            email: u.email ?? "",
+            displayName: u.displayName ?? "New Member",
+            avatarUrl: u.photoURL ?? "",
+          });
+          p = await getUserProfile(u.uid);
         }
 
         if (p?.isSuspended && (!p.suspendedUntil || p.suspendedUntil.getTime() > Date.now())) {
