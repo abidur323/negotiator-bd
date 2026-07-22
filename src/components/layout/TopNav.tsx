@@ -28,16 +28,16 @@ export function TopNav() {
           <Logo size="sm" />
         </Link>
 
-        <div className="relative mx-auto max-w-xl flex-1">
+        <form onSubmit={(e) => { e.preventDefault(); router.push(`/?q=${encodeURIComponent(search)}`); }} className="relative mx-auto max-w-xl flex-1">
           <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
           <input
             type="search"
             placeholder="Search product, market, or shop details..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="input-field pl-10"
+            className="input-field !pl-10"
           />
-        </div>
+        </form>
 
         <div className="relative">
           <button 

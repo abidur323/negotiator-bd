@@ -133,11 +133,12 @@ export async function getPriceReports(
 }
 
 export async function submitPriceReport(
-  data: Omit<PriceReport, "id" | "createdAt" | "voteCount" | "upvotedBy" | "downvotedBy" | "verificationStatus">
+  data: Omit<PriceReport, "id" | "createdAt" | "voteCount" | "upvotedBy" | "downvotedBy" | "verificationStatus" | "commentCount">
 ): Promise<string> {
   const docData: Record<string, unknown> = {
     ...data,
     voteCount: 0,
+    commentCount: 0,
     upvotedBy: [],
     downvotedBy: [],
     verificationStatus: "pending",
@@ -195,6 +196,9 @@ export async function addComment(data: Omit<import("@/types").Comment, "id" | "c
   await addDoc(collection(db, "comments"), {
     ...data,
     createdAt: serverTimestamp(),
+  });
+  await updateDoc(doc(db, "priceReports", data.postId), {
+    commentCount: increment(1)
   });
 }
 

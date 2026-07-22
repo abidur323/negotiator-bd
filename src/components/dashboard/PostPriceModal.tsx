@@ -47,7 +47,7 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
     review: "",
   });
   
-  const [photo, setPhoto] = useState<File | null>(null);
+  const [photos, setPhotos] = useState<File[]>([]);
 
   useEffect(() => {
     if (open) {
@@ -104,9 +104,9 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
 
     setLoading(true);
     try {
-      let photoUrl: string | undefined;
-      if (photo) {
-        photoUrl = await compressImage(photo);
+      let photoUrls: string[] | undefined;
+      if (photos.length > 0) {
+        photoUrls = await Promise.all(photos.map(p => compressImage(p)));
       }
       
       const askP = form.priceType === "fixed" ? Number(form.finalPrice) : Number(form.askingPrice);
@@ -122,7 +122,7 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
         askingPrice: askP,
         finalPrice: Number(form.finalPrice),
         priceType: form.priceType,
-        photoUrl,
+        photoUrls,
         review: form.review || undefined,
         submittedBy: user.uid,
         submittedByName: profile.displayName,
@@ -134,7 +134,7 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
         customDivision: "", customDistrict: "", customUpazila: "", customPostOffice: "",
         shopName: "", purchaseUrl: "", priceType: "negotiated", askingPrice: "", finalPrice: "", review: "",
       });
-      setPhoto(null);
+      setPhotos([]);
     } catch (err) {
       setTimeout(() => alert("Failed to submit report: " + (err instanceof Error ? err.message : "Unknown error")), 50);
     } finally {
@@ -184,6 +184,18 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
   const filteredPostOffices = upazilaName 
     ? postOffices.filter(p => p.upazila?.toLowerCase() === upazilaName.toLowerCase())
     : postOffices;
+
+  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      const newFiles = Array.from(e.target.files);
+      setPhotos(prev => [...prev, ...newFiles].slice(0, 5)); // Limit to 5 images
+    }
+  };
+
+  const removePhoto = (idx: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setPhotos(prev => prev.filter((_, i) => i !== idx));
+  };
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50">
@@ -361,18 +373,36 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium">Photo / Receipt (Optional)</label>
+            <label className="block text-sm font-medium flex justify-between">
+              <span>Photo / Receipt (Optional)</span>
+              <span className="text-gray-500 font-normal text-xs">{photos.length}/5 images</span>
+            </label>
             <div
               onClick={() => fileRef.current?.click()}
               className="relative flex cursor-pointer flex-col items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-gray-300 bg-gray-50/50 p-6 transition hover:border-primary dark:border-gray-700 dark:bg-gray-800/20"
             >
-              {photo ? (
-                <div className="flex flex-col items-center gap-2">
-                  <img src={URL.createObjectURL(photo)} alt="Preview" className="h-32 w-auto object-contain rounded-md" />
-                  <span className="text-sm font-medium truncate max-w-[200px] text-primary">{photo.name}</span>
+              {photos.length > 0 ? (
+                <div className="flex gap-2 overflow-x-auto max-w-full pb-2 scrollbar-hide">
+                  {photos.map((p, idx) => (
+                    <div key={idx} className="relative shrink-0">
+                      <img src={URL.createObjectURL(p)} alt="Preview" className="h-24 w-24 object-cover rounded-md" />
+                      <button 
+                        type="button" 
+                        onClick={(e) => removePhoto(idx, e)}
+                        className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-0.5 hover:bg-red-600 shadow"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                  {photos.length < 5 && (
+                    <div className="flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-md border border-dashed border-gray-300 text-gray-500 bg-white dark:bg-gray-800 dark:border-gray-700">
+                      <span className="text-xl">+</span>
+                    </div>
+                  )}
                 </div>
               ) : (
-                <span className="text-sm text-gray-500">Click to upload photo</span>
+                <span className="text-sm text-gray-500">Click to upload photos</span>
               )}
             </div>
             <input
@@ -380,7 +410,8 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
               ref={fileRef}
               className="hidden"
               accept="image/*"
-              onChange={(e) => setPhoto(e.target.files?.[0] || null)}
+              multiple
+              onChange={handlePhotoSelect}
             />
           </div>
 

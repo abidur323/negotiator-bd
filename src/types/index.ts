@@ -39,7 +39,9 @@ export interface PriceReport {
   voteCount: number; // Keep for legacy compatibility if needed
   upvotedBy: string[];
   downvotedBy: string[];
-  photoUrl?: string;
+  photoUrl?: string; // Legacy
+  photoUrls?: string[];
+  commentCount?: number;
   review?: string;
   submittedBy: string;
   submittedByName: string;
