@@ -132,6 +132,20 @@ export async function getPriceReports(
   })) as PriceReport[];
 }
 
+export async function getMyPriceReports(userId: string): Promise<PriceReport[]> {
+  const q = query(
+    collection(db, "priceReports"),
+    where("submittedBy", "==", userId),
+    orderBy("createdAt", "desc")
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => ({
+    id: d.id,
+    ...d.data(),
+    createdAt: toDate(d.data().createdAt),
+  })) as PriceReport[];
+}
+
 export async function submitPriceReport(
   data: Omit<PriceReport, "id" | "createdAt" | "voteCount" | "upvotedBy" | "downvotedBy" | "verificationStatus" | "commentCount">
 ): Promise<string> {
@@ -164,10 +178,33 @@ export async function toggleVote(reportId: string, userId: string, voteType: "up
   upvotedBy = upvotedBy.filter(id => id !== userId);
   downvotedBy = downvotedBy.filter(id => id !== userId);
 
-  if (voteType === "up") upvotedBy.push(userId);
-  if (voteType === "down") downvotedBy.push(userId);
+  let triggerNotification = false;
+  if (voteType === "up") {
+    upvotedBy.push(userId);
+    triggerNotification = true;
+  }
+  if (voteType === "down") {
+    downvotedBy.push(userId);
+    triggerNotification = true;
+  }
 
   await updateDoc(ref, { upvotedBy, downvotedBy });
+
+  if (triggerNotification) {
+    const actorSnap = await getDoc(doc(db, "users", userId));
+    if (actorSnap.exists()) {
+      const actorData = actorSnap.data();
+      await createNotification(
+        data.submittedBy,
+        userId,
+        actorData.displayName || actorData.username || "Someone",
+        actorData.avatarUrl || "",
+        voteType === "up" ? "upvote" : "downvote",
+        reportId,
+        data.productName
+      );
+    }
+  }
 }
 
 export async function moderateReport(
@@ -197,8 +234,57 @@ export async function addComment(data: Omit<import("@/types").Comment, "id" | "c
     ...data,
     createdAt: serverTimestamp(),
   });
-  await updateDoc(doc(db, "priceReports", data.postId), {
-    commentCount: increment(1)
+  
+  const postRef = doc(db, "priceReports", data.postId);
+  const postSnap = await getDoc(postRef);
+  if (postSnap.exists()) {
+    await updateDoc(postRef, {
+      commentCount: increment(1)
+    });
+
+    const postData = postSnap.data();
+    const actorSnap = await getDoc(doc(db, "users", data.authorId));
+    const actorAvatarUrl = actorSnap.exists() ? actorSnap.data().avatarUrl : "";
+    
+    if (data.parentId) {
+      const parentSnap = await getDoc(doc(db, "comments", data.parentId));
+      if (parentSnap.exists()) {
+        const parentAuthorId = parentSnap.data().authorId;
+        await createNotification(parentAuthorId, data.authorId, data.authorName, actorAvatarUrl, "reply", data.postId, postData.productName);
+      }
+    } else {
+      await createNotification(postData.submittedBy, data.authorId, data.authorName, actorAvatarUrl, "comment", data.postId, postData.productName);
+    }
+  }
+}
+
+export async function createNotification(
+  userId: string,
+  actorId: string,
+  actorName: string,
+  actorAvatarUrl: string | undefined,
+  type: "upvote" | "downvote" | "comment" | "reply",
+  postId: string,
+  postTitle?: string
+) {
+  if (userId === actorId) return; // Don't notify yourself
+  
+  await addDoc(collection(db, "notifications"), {
+    userId,
+    actorId,
+    actorName,
+    actorAvatarUrl: actorAvatarUrl || "",
+    type,
+    postId,
+    postTitle: postTitle || "",
+    isRead: false,
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function markNotificationAsRead(notifId: string): Promise<void> {
+  await updateDoc(doc(db, "notifications", notifId), {
+    isRead: true,
   });
 }
 

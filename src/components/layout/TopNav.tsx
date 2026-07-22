@@ -1,7 +1,6 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search, Bell, ChevronDown, Settings, LogOut, User, ShieldAlert, PlusCircle } from "lucide-react";
@@ -9,6 +8,17 @@ import { Logo } from "@/components/ui/Logo";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { PostPriceModal } from "@/components/dashboard/PostPriceModal";
+import { collection, onSnapshot, query, where, orderBy } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import type { AppNotification } from "@/types";
+import { markNotificationAsRead } from "@/lib/firestore";
+import { formatDistanceToNow } from "date-fns";
+
+const toDate = (val: unknown): Date => {
+  if (val && typeof (val as { toDate?: () => Date }).toDate === "function") return (val as { toDate: () => Date }).toDate();
+  if (val instanceof Date) return val;
+  return new Date();
+};
 
 export function TopNav() {
   const { profile, user, logout } = useAuth();
@@ -17,8 +27,60 @@ export function TopNav() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
-
   const [imgError, setImgError] = useState(false);
+
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    // We only load audio on client side
+    audioRef.current = new Audio("/notification.ogg");
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    const q = query(
+      collection(db, "notifications"),
+      where("userId", "==", user.uid),
+      orderBy("createdAt", "desc")
+    );
+    
+    let isInitialLoad = true;
+    const unsub = onSnapshot(q, (snap) => {
+      const data = snap.docs.map(d => ({
+        id: d.id,
+        ...d.data(),
+        createdAt: toDate(d.data().createdAt)
+      })) as AppNotification[];
+      
+      const unread = data.filter(n => !n.isRead).length;
+      
+      if (!isInitialLoad && snap.docChanges().some(change => change.type === "added")) {
+        audioRef.current?.play().catch(console.warn);
+      }
+      
+      setNotifications(data);
+      setUnreadCount(unread);
+      isInitialLoad = false;
+    });
+    
+    return () => unsub();
+  }, [user]);
+
+  const handleNotifClick = (n: AppNotification) => {
+    if (!n.isRead) markNotificationAsRead(n.id);
+    setNotifOpen(false);
+    router.push(`/?post=${n.postId}`);
+  };
+
+  const getNotifText = (n: AppNotification) => {
+    if (n.type === "upvote") return `upvoted your post`;
+    if (n.type === "downvote") return `downvoted your post`;
+    if (n.type === "comment") return `commented on your post`;
+    if (n.type === "reply") return `replied to your comment`;
+    return `interacted with you`;
+  };
 
   return (
     <>
@@ -40,16 +102,55 @@ export function TopNav() {
         </form>
 
         <div className="relative">
-          <button 
-            onClick={() => setNotifOpen(!notifOpen)}
-            className="relative rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
-          >
-            <Bell className="h-5 w-5" />
-          </button>
+          {user && (
+            <button 
+              onClick={() => setNotifOpen(!notifOpen)}
+              className="relative rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+            >
+              <Bell className="h-5 w-5" />
+              {unreadCount > 0 && (
+                <span className="absolute top-1.5 right-2 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white dark:ring-gray-900"></span>
+              )}
+            </button>
+          )}
           
           {notifOpen && (
-            <div className="absolute right-0 mt-2 w-64 rounded-lg border border-gray-200 bg-white py-4 shadow-lg dark:border-border-dark dark:bg-gray-900 text-center">
-               <p className="text-sm text-gray-500 dark:text-gray-400">No new notifications</p>
+            <div className="absolute right-0 mt-2 w-80 rounded-lg border border-gray-200 bg-white shadow-xl dark:border-border-dark dark:bg-gray-900 overflow-hidden">
+              <div className="bg-gray-50 dark:bg-gray-800 p-3 border-b border-gray-200 dark:border-border-dark flex justify-between items-center">
+                <h3 className="text-sm font-bold">Notifications</h3>
+                {unreadCount > 0 && <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">{unreadCount} New</span>}
+              </div>
+              <div className="max-h-96 overflow-y-auto">
+                {notifications.length === 0 ? (
+                  <p className="text-sm text-gray-500 dark:text-gray-400 p-6 text-center">No notifications yet</p>
+                ) : (
+                  notifications.map(n => (
+                    <div 
+                      key={n.id} 
+                      onClick={() => handleNotifClick(n)}
+                      className={`flex gap-3 p-3 border-b border-gray-100 dark:border-gray-800 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50 transition ${!n.isRead ? 'bg-primary/5 dark:bg-primary/5' : ''}`}
+                    >
+                      <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+                        {n.actorAvatarUrl ? (
+                          <img src={n.actorAvatarUrl} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="flex h-full items-center justify-center font-bold text-gray-500 text-sm">
+                            {n.actorName.charAt(0)}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex flex-col flex-1">
+                        <p className="text-sm text-gray-800 dark:text-gray-200">
+                          <span className="font-bold">{n.actorName}</span> {getNotifText(n)}
+                        </p>
+                        <p className="text-xs font-semibold text-gray-500 mt-0.5 truncate max-w-[200px]">{n.postTitle}</p>
+                        <span className="text-xs text-gray-400 mt-1">{formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}</span>
+                      </div>
+                      {!n.isRead && <div className="h-2 w-2 rounded-full bg-primary mt-2"></div>}
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           )}
         </div>

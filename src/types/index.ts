@@ -66,6 +66,19 @@ export interface Comment {
   createdAt: Date;
 }
 
+export interface AppNotification {
+  id: string;
+  userId: string; // The person receiving the notification
+  actorId: string; // The person who performed the action
+  actorName: string;
+  actorAvatarUrl?: string;
+  type: "upvote" | "downvote" | "comment" | "reply";
+  postId: string;
+  postTitle?: string;
+  isRead: boolean;
+  createdAt: Date;
+}
+
 export interface DonationTier {
   id: string;
   name: string;
