@@ -4,12 +4,18 @@ import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { getAllUsers, updateUserProfile, deleteUserAccount } from "@/lib/firestore";
-import type { UserProfile, UserRole } from "@/types";
+import { getAllUsers, updateUserProfile, deleteUserAccount, getMyPriceReports } from "@/lib/firestore";
+import type { UserProfile, UserRole, PriceReport } from "@/types";
+import { PostCard } from "@/components/dashboard/PostCard";
+import { X } from "lucide-react";
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  
+  const [selectedUserPosts, setSelectedUserPosts] = useState<PriceReport[] | null>(null);
+  const [selectedUserName, setSelectedUserName] = useState("");
+  const [loadingPosts, setLoadingPosts] = useState(false);
 
   useEffect(() => {
     load();
@@ -70,8 +76,22 @@ export default function AdminUsersPage() {
     }
   };
 
+  const handleViewPosts = async (uid: string, name: string) => {
+    setSelectedUserName(name);
+    setLoadingPosts(true);
+    setSelectedUserPosts([]);
+    try {
+      const posts = await getMyPriceReports(uid);
+      setSelectedUserPosts(posts);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoadingPosts(false);
+    }
+  };
+
   return (
-    <div className="p-6">
+    <div className="p-6 relative">
       <div className="mx-auto max-w-6xl space-y-6">
         <h1 className="text-2xl font-bold">User Management</h1>
         <Card>
@@ -82,6 +102,7 @@ export default function AdminUsersPage() {
                   <th className="pb-3 font-medium">User</th>
                   <th className="pb-3 font-medium">Role</th>
                   <th className="pb-3 font-medium">Status</th>
+                  <th className="pb-3 font-medium">Posts</th>
                   <th className="pb-3 font-medium">Change Role</th>
                   <th className="pb-3 font-medium">Actions</th>
                 </tr>
@@ -89,11 +110,11 @@ export default function AdminUsersPage() {
               <tbody>
                 {loading ? (
                    <tr>
-                     <td colSpan={5} className="py-8 text-center text-muted animate-pulse">Loading users...</td>
+                     <td colSpan={6} className="py-8 text-center text-muted animate-pulse">Loading users...</td>
                    </tr>
                 ) : users.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-muted">
+                    <td colSpan={6} className="py-8 text-center text-muted">
                       No users found.
                     </td>
                   </tr>
@@ -102,23 +123,31 @@ export default function AdminUsersPage() {
                     const suspended = user.isSuspended && user.suspendedUntil && user.suspendedUntil.getTime() > Date.now();
                     return (
                       <tr key={user.uid} className="border-b border-gray-100 dark:border-gray-800 last:border-0">
-                        <td className="py-3">
-                          <p className="font-medium">{user.displayName}</p>
-                          <p className="text-xs text-muted">{user.email}</p>
+                        <td className="py-3 pr-4">
+                          <p className="font-medium truncate max-w-[200px]">{user.displayName}</p>
+                          <p className="text-xs text-muted truncate max-w-[200px]">{user.email}</p>
                         </td>
-                        <td className="py-3">
+                        <td className="py-3 pr-4">
                           <Badge variant={user.role === "admin" ? "verified" : "default"}>
                             {user.role}
                           </Badge>
                         </td>
-                        <td className="py-3">
+                        <td className="py-3 pr-4">
                           {suspended ? (
                             <Badge variant="rejected">Suspended</Badge>
                           ) : (
                             <Badge variant="verified">Active</Badge>
                           )}
                         </td>
-                        <td className="py-3">
+                        <td className="py-3 pr-4">
+                           <button 
+                             onClick={() => handleViewPosts(user.uid, user.displayName)}
+                             className="text-primary hover:underline font-bold bg-primary/10 px-2 py-1 rounded-full text-xs"
+                           >
+                             {user.totalReports} posts
+                           </button>
+                        </td>
+                        <td className="py-3 pr-4">
                           <div className="flex gap-1">
                             <select 
                               value={user.role} 
@@ -138,7 +167,7 @@ export default function AdminUsersPage() {
                               size="sm" 
                               onClick={() => handleSuspend(user.uid, !!suspended)}
                             >
-                              {suspended ? "Unsuspend" : "Suspend (7d)"}
+                              {suspended ? "Unsuspend" : "Suspend"}
                             </Button>
                             <Button 
                               variant="danger" 
@@ -158,6 +187,34 @@ export default function AdminUsersPage() {
           </div>
         </Card>
       </div>
+
+      {/* User Posts Modal */}
+      {selectedUserPosts !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-3xl max-h-[90vh] bg-gray-100 dark:bg-gray-900 rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-gray-200 dark:border-gray-800">
+            <div className="flex justify-between items-center p-4 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+              <h2 className="text-xl font-bold">Posts by {selectedUserName}</h2>
+              <button onClick={() => setSelectedUserPosts(null)} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            
+            <div className="p-4 overflow-y-auto flex-1 space-y-4">
+              {loadingPosts ? (
+                <p className="text-center py-12 text-muted animate-pulse">Loading posts...</p>
+              ) : selectedUserPosts.length === 0 ? (
+                <div className="text-center py-12 border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-xl">
+                  <p className="text-muted">This user has not submitted any posts yet.</p>
+                </div>
+              ) : (
+                selectedUserPosts.map(post => (
+                  <PostCard key={post.id} report={post} />
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

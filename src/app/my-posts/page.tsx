@@ -56,7 +56,7 @@ export default function MyPostsPage() {
         <p className="text-center text-gray-500 py-8 animate-pulse">Loading your posts...</p>
       ) : reports.length === 0 ? (
         <div className="flex flex-col items-center justify-center p-12 border-2 border-dashed border-gray-300 dark:border-gray-800 rounded-xl bg-gray-50 dark:bg-gray-900/50">
-          <p className="text-gray-500 font-medium">You haven&apos;t posted anything yet.</p>
+          <p className="text-gray-500 font-medium">You have posted nothing yet.</p>
         </div>
       ) : (
         <div className="space-y-6">

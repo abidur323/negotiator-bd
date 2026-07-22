@@ -8,6 +8,7 @@ import { Logo } from "@/components/ui/Logo";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { PostPriceModal } from "@/components/dashboard/PostPriceModal";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { collection, onSnapshot, query, where, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { AppNotification } from "@/types";
@@ -101,7 +102,9 @@ export function TopNav() {
           />
         </form>
 
-        <div className="relative">
+        <div className="relative flex items-center gap-1">
+          <ThemeToggle />
+          
           {user && (
             <button 
               onClick={() => setNotifOpen(!notifOpen)}
