@@ -234,7 +234,6 @@ export function Dashboard() {
                       <p className="text-2xl font-bold text-gray-900 dark:text-white">{totalUsers}</p>
                     </div>
                   </div>
-                  </div>
                 </div>
 
                 <div className="border-t border-gray-100 dark:border-gray-800 pt-6">
