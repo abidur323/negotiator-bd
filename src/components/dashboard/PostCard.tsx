@@ -190,7 +190,11 @@ export function PostCard({ report, onDelete }: PostCardProps) {
       await sendEmailVerification(auth.currentUser);
       alert("Verification email sent! Please check your inbox or spam folder.");
     } catch (error: unknown) {
-      alert("Error sending verification email: " + (error instanceof Error ? error.message : "Please try again later."));
+      if (error instanceof Error && error.message.includes("auth/too-many-requests")) {
+        alert("You have sent too many requests. Please wait a few minutes before trying again.");
+      } else {
+        alert("Error sending verification email: " + (error instanceof Error ? error.message : "Please try again later."));
+      }
     } finally {
       setSendingEmail(false);
     }
