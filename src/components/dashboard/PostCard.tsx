@@ -10,8 +10,7 @@ import type { PriceReport, Comment } from "@/types";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { collection, onSnapshot, query, where, orderBy } from "firebase/firestore";
-import { db, auth } from "@/lib/firebase";
-import { sendEmailVerification } from "firebase/auth";
+import { db } from "@/lib/firebase";
 
 const toDate = (val: unknown): Date => {
   if (val && typeof (val as { toDate?: () => Date }).toDate === "function") return (val as { toDate: () => Date }).toDate();

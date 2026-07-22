@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search, Bell, ChevronDown, Settings, LogOut, User, ShieldAlert, PlusCircle } from "lucide-react";
@@ -10,8 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { PostPriceModal } from "@/components/dashboard/PostPriceModal";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { collection, onSnapshot, query, where, orderBy } from "firebase/firestore";
-import { sendEmailVerification } from "firebase/auth";
-import { db, auth } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
 import type { AppNotification } from "@/types";
 import { markNotificationAsRead } from "@/lib/firestore";
 import { formatDistanceToNow } from "date-fns";
@@ -113,7 +112,7 @@ export function TopNav() {
               className="relative rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
             >
               <Bell className="h-5 w-5" />
-              {displayUnreadCount > 0 && (
+              {unreadCount > 0 && (
                 <span className="absolute top-1.5 right-2 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white dark:ring-gray-900"></span>
               )}
             </button>

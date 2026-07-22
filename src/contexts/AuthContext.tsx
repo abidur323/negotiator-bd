@@ -22,7 +22,6 @@ import { auth, googleProvider } from "@/lib/firebase";
 import {
   getUserProfile,
   createUserProfile,
-  updateUserProfile,
 } from "@/lib/firestore";
 import type { UserProfile } from "@/types";
 
