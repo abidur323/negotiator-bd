@@ -43,10 +43,6 @@ export function PostCard({ report, onDelete }: PostCardProps) {
   const [loadingComments, setLoadingComments] = useState(false);
   const [replyTo, setReplyTo] = useState<{ id: string, name: string } | null>(null);
   const commentInputRef = useRef<HTMLTextAreaElement>(null);
-  const [showVerifyModal, setShowVerifyModal] = useState(false);
-  const [sendingEmail, setSendingEmail] = useState(false);
-
-  const isVerifiedUser = profile?.isEmailVerified === true;
 
   const canDelete = user?.uid === report.submittedBy || profile?.role === "admin" || profile?.role === "moderator";
 
@@ -79,10 +75,6 @@ export function PostCard({ report, onDelete }: PostCardProps) {
   const handleVote = async (type: "up" | "down") => {
     if (!user) {
       alert("Please log in to vote.");
-      return;
-    }
-    if (!isVerifiedUser) {
-      setShowVerifyModal(true);
       return;
     }
     
@@ -136,10 +128,6 @@ export function PostCard({ report, onDelete }: PostCardProps) {
   const handleSubmitComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !profile || !commentText.trim()) return;
-    if (!isVerifiedUser) {
-      setShowVerifyModal(true);
-      return;
-    }
     
     setSubmittingComment(true);
     try {
@@ -183,38 +171,7 @@ export function PostCard({ report, onDelete }: PostCardProps) {
     }
   };
 
-  const handleSendVerification = async () => {
-    if (!auth.currentUser) return;
-    setSendingEmail(true);
-    try {
-      await sendEmailVerification(auth.currentUser);
-      alert("Verification email sent! Please check your inbox or spam folder.");
-    } catch (error: unknown) {
-      if (error instanceof Error && error.message.includes("auth/too-many-requests")) {
-        alert("You have sent too many requests. Please wait a few minutes before trying again.");
-      } else {
-        alert("Error sending verification email: " + (error instanceof Error ? error.message : "Please try again later."));
-      }
-    } finally {
-      setSendingEmail(false);
-    }
-  };
 
-  const handleReloadUser = async () => {
-    if (!auth.currentUser) return;
-    try {
-      await auth.currentUser.reload();
-      if (auth.currentUser.emailVerified) {
-        alert("Your email has been successfully verified! Please refresh the page or wait a moment.");
-        setShowVerifyModal(false);
-        window.location.reload();
-      } else {
-        alert("Your email is still not verified. Please check your inbox and click the verification link.");
-      }
-    } catch (error: unknown) {
-      alert("Error checking verification status: " + (error instanceof Error ? error.message : "Unknown error"));
-    }
-  };
 
   const topLevelComments = comments.filter(c => !c.parentId);
   const getReplies = (parentId: string) => comments.filter(c => c.parentId === parentId);
@@ -489,27 +446,6 @@ export function PostCard({ report, onDelete }: PostCardProps) {
       </div>
 
       {/* Verify Email Modal */}
-    {showVerifyModal && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-        <div className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl shadow-xl overflow-hidden p-6 space-y-4 text-center border border-gray-200 dark:border-gray-800">
-          <h3 className="text-xl font-bold text-gray-900 dark:text-white">Verify Your Account</h3>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            You must verify your email address before you can upvote, comment, or reply on Negotiator BD.
-          </p>
-          <div className="pt-4 flex flex-col gap-2">
-            <Button onClick={handleSendVerification} className="w-full bg-blue-600 hover:bg-blue-700 text-white" disabled={sendingEmail}>
-              {sendingEmail ? "Sending..." : "Send Verification Link"}
-            </Button>
-            <Button variant="secondary" onClick={handleReloadUser} className="w-full border-emerald-500 text-emerald-600 hover:bg-emerald-50 dark:border-emerald-600 dark:text-emerald-500 dark:hover:bg-emerald-950">
-              I&apos;ve Verified My Email
-            </Button>
-            <Button variant="ghost" onClick={() => setShowVerifyModal(false)} className="w-full text-gray-500">
-              Maybe Later
-            </Button>
-          </div>
-        </div>
-      </div>
-    )}
     </div>
   );
 }
