@@ -188,11 +188,26 @@ export function PostCard({ report, onDelete }: PostCardProps) {
     try {
       await sendEmailVerification(auth.currentUser);
       alert("Verification email sent! Please check your inbox or spam folder.");
-      setShowVerifyModal(false);
     } catch (error: any) {
       alert("Error sending verification email: " + (error.message || "Please try again later."));
     } finally {
       setSendingEmail(false);
+    }
+  };
+
+  const handleReloadUser = async () => {
+    if (!auth.currentUser) return;
+    try {
+      await auth.currentUser.reload();
+      if (auth.currentUser.emailVerified) {
+        alert("Your email has been successfully verified! Please refresh the page or wait a moment.");
+        setShowVerifyModal(false);
+        window.location.reload();
+      } else {
+        alert("Your email is still not verified. Please check your inbox and click the verification link.");
+      }
+    } catch (error: any) {
+      alert("Error checking verification status: " + error.message);
     }
   };
 
@@ -469,10 +484,13 @@ export function PostCard({ report, onDelete }: PostCardProps) {
             You must verify your email address before you can upvote, comment, or reply on Negotiator BD.
           </p>
           <div className="pt-4 flex flex-col gap-2">
-            <Button onClick={handleSendVerification} className="w-full" disabled={sendingEmail}>
+            <Button onClick={handleSendVerification} className="w-full bg-blue-600 hover:bg-blue-700 text-white" disabled={sendingEmail}>
               {sendingEmail ? "Sending..." : "Send Verification Link"}
             </Button>
-            <Button variant="outline" onClick={() => setShowVerifyModal(false)} className="w-full">
+            <Button variant="outline" onClick={handleReloadUser} className="w-full border-emerald-500 text-emerald-600 hover:bg-emerald-50 dark:border-emerald-600 dark:text-emerald-500 dark:hover:bg-emerald-950">
+              I've Verified My Email
+            </Button>
+            <Button variant="ghost" onClick={() => setShowVerifyModal(false)} className="w-full text-gray-500">
               Maybe Later
             </Button>
           </div>
