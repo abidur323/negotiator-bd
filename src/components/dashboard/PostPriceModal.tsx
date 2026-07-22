@@ -1,54 +1,104 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useState, useRef } from "react";
-import { X, MapPin, Upload } from "lucide-react";
+import { useState, useRef, useEffect } from "react";
+import { X, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
 import { compressImage } from "@/lib/utils";
 import { submitPriceReport } from "@/lib/firestore";
 import type { PriceType } from "@/types";
+import * as bdGeo from "bd-geo-info";
 
 interface PostPriceModalProps {
   open: boolean;
   onClose: () => void;
 }
 
-
-
 export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
   const { user, profile } = useAuth();
   const fileRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
+  
+  // Location States
+  interface GeoItem { value: string; label: string; [key: string]: string | undefined }
+  const [divisions, setDivisions] = useState<GeoItem[]>([]);
+  const [districts, setDistricts] = useState<GeoItem[]>([]);
+  const [upazilas, setUpazilas] = useState<GeoItem[]>([]);
+  const [postOffices, setPostOffices] = useState<{ upazila: string, postOffice: string, postCode: string }[]>([]);
+
   const [form, setForm] = useState({
     productName: "",
-    district: "",
-    subDistrict: "",
-    city: "",
-    postOffice: "",
+    divisionId: "",
+    districtId: "",
+    upazilaId: "",
+    postOfficeStr: "",
+    
+    customDivision: "",
+    customDistrict: "",
+    customUpazila: "",
+    customPostOffice: "",
+    
     shopName: "",
+    purchaseUrl: "",
     priceType: "negotiated" as PriceType,
     askingPrice: "",
     finalPrice: "",
     review: "",
   });
+  
   const [photo, setPhoto] = useState<File | null>(null);
 
+  useEffect(() => {
+    if (open) {
+      bdGeo.getDivisions().then(setDivisions).catch(console.error);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (form.divisionId && form.divisionId !== "OTHER") {
+      bdGeo.getDistricts(form.divisionId).then(setDistricts).catch(console.error);
+    } else {
+      setDistricts([]);
+      setUpazilas([]);
+      setPostOffices([]);
+    }
+  }, [form.divisionId]);
+
+  useEffect(() => {
+    if (form.districtId && form.districtId !== "OTHER") {
+      bdGeo.getUpazilas(form.districtId).then(setUpazilas).catch(console.error);
+      bdGeo.getPostCodes(form.districtId).then(data => setPostOffices(data as { upazila: string, postOffice: string, postCode: string }[])).catch(console.error);
+    } else {
+      setUpazilas([]);
+      setPostOffices([]);
+    }
+  }, [form.districtId]);
+
   if (!open) return null;
-
-  const DISTRICTS = ["Dhaka", "Chittagong", "Sylhet", "Rajshahi", "Khulna", "Barishal", "Rangpur", "Mymensingh", "Comilla", "Gazipur", "Narayanganj"];
-  const SUB_DISTRICTS = ["Mirpur", "Gulshan", "Uttara", "Dhanmondi", "Badda", "Mohammadpur", "Paltan", "Motijheel"];
-
-
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !profile) return;
     
-    const loc = [form.postOffice, form.city, form.subDistrict, form.district].filter(Boolean).join(", ");
-    if (!loc) {
-      alert("Please provide at least a City and District.");
+    // Resolve location names
+    const divName = form.divisionId === "OTHER" ? form.customDivision : divisions.find(d => d.value === form.divisionId)?.label || "";
+    const distName = form.districtId === "OTHER" ? form.customDistrict : districts.find(d => d.value === form.districtId)?.label || "";
+    const upaName = form.upazilaId === "OTHER" ? form.customUpazila : upazilas.find(u => u.value === form.upazilaId)?.label || "";
+    
+    let poName = "";
+    if (form.postOfficeStr === "OTHER") {
+      poName = form.customPostOffice;
+    } else if (form.postOfficeStr) {
+      const poObj = postOffices.find(p => p.postOffice + " - " + p.postCode === form.postOfficeStr);
+      poName = poObj ? `${poObj.postOffice} (${poObj.postCode})` : form.postOfficeStr;
+    }
+
+    const locArray = [poName, upaName, distName, divName].filter(Boolean);
+    const locString = locArray.join(", ");
+    
+    if (!locString) {
+      alert("Please provide at least a District.");
       return;
     }
 
@@ -56,7 +106,6 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
     try {
       let photoUrl: string | undefined;
       if (photo) {
-        // Core fix: Bypass Firebase Storage completely to avoid any configuration/bucket errors.
         photoUrl = await compressImage(photo);
       }
       
@@ -64,8 +113,12 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
 
       await submitPriceReport({
         productName: form.productName,
-        marketLocation: loc,
+        marketLocation: locString,
+        district: distName,
+        subDistrict: upaName,
+        postOffice: poName,
         shopName: form.shopName || undefined,
+        purchaseUrl: form.purchaseUrl || undefined,
         askingPrice: askP,
         finalPrice: Number(form.finalPrice),
         priceType: form.priceType,
@@ -77,25 +130,13 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
       });
       onClose();
       setForm({
-        productName: "",
-        district: "",
-        subDistrict: "",
-        city: "",
-        postOffice: "",
-        shopName: "",
-        priceType: "negotiated",
-        askingPrice: "",
-        finalPrice: "",
-        review: "",
+        productName: "", divisionId: "", districtId: "", upazilaId: "", postOfficeStr: "",
+        customDivision: "", customDistrict: "", customUpazila: "", customPostOffice: "",
+        shopName: "", purchaseUrl: "", priceType: "negotiated", askingPrice: "", finalPrice: "", review: "",
       });
       setPhoto(null);
     } catch (err) {
-      console.error(err);
-      
-      // Delay the alert slightly so React has time to re-render the button state
-      setTimeout(() => {
-        alert("Failed to submit report: " + (err instanceof Error ? err.message : "Unknown error"));
-      }, 50);
+      setTimeout(() => alert("Failed to submit report: " + (err instanceof Error ? err.message : "Unknown error")), 50);
     } finally {
       setLoading(false);
     }
@@ -112,10 +153,14 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
             const addr = data.address || {};
             setForm((f) => ({
               ...f,
-              district: addr.state_district || addr.county || "",
-              subDistrict: addr.city_district || addr.suburb || addr.town || "",
-              city: addr.city || addr.village || "",
-              postOffice: addr.postcode || "",
+              divisionId: "OTHER",
+              districtId: "OTHER",
+              upazilaId: "OTHER",
+              postOfficeStr: "OTHER",
+              customDivision: addr.state || "",
+              customDistrict: addr.state_district || addr.county || "",
+              customUpazila: addr.city_district || addr.suburb || addr.town || "",
+              customPostOffice: (addr.city || addr.village || "") + (addr.postcode ? ` (${addr.postcode})` : "")
             }));
           } catch {
             alert("Failed to reverse geocode location.");
@@ -128,20 +173,21 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
           setLoading(false);
         }
       );
-    } else {
-      alert("Geolocation is not supported by your browser.");
-    }
+    } else alert("Geolocation is not supported by your browser.");
   };
 
   const handlePriceChange = (field: "askingPrice" | "finalPrice", val: string) => {
-    // Only allow numbers, strip everything else
-    const numericVal = val.replace(/[^0-9]/g, "");
-    setForm({ ...form, [field]: numericVal });
+    setForm({ ...form, [field]: val.replace(/[^0-9]/g, "") });
   };
+
+  const upazilaName = upazilas.find(u => u.value === form.upazilaId)?.label;
+  const filteredPostOffices = upazilaName 
+    ? postOffices.filter(p => p.upazila?.toLowerCase() === upazilaName.toLowerCase())
+    : postOffices;
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50">
-      <div className="flex min-h-full items-center justify-center p-4">
+      <div className="flex min-h-full items-center justify-center p-4 sm:p-6">
         <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-900">
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-xl font-bold">Report Market Price</h2>
@@ -160,57 +206,110 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
             required
           />
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label className="block text-sm font-medium">Market / Location</label>
-              <Button type="button" variant="secondary" size="sm" className="h-8 gap-1" onClick={useCurrentLocation} disabled={loading}>
-                <MapPin className="h-3 w-3" /> Auto-fill GPS
+          <div className="space-y-2 rounded-xl border p-4 bg-gray-50/50 dark:border-gray-800 dark:bg-gray-800/20">
+            <div className="mb-1 flex items-center justify-between">
+              <label className="block text-sm font-semibold">Location / Address</label>
+              <Button type="button" variant="secondary" size="sm" className="h-8 gap-1 bg-white dark:bg-gray-800" onClick={useCurrentLocation} disabled={loading}>
+                <MapPin className="h-3.5 w-3.5" /> Auto-fill GPS
               </Button>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Input 
-                placeholder="District *" 
-                list="district-list"
-                value={form.district} 
-                onChange={(e) => setForm({ ...form, district: e.target.value })} 
-                required 
-              />
-              <datalist id="district-list">
-                {DISTRICTS.map((d) => <option key={d} value={d} />)}
-              </datalist>
+            
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {/* Division */}
+              <div className="space-y-1">
+                <select 
+                  className="input-field w-full"
+                  value={form.divisionId}
+                  onChange={(e) => setForm({...form, divisionId: e.target.value, districtId: "", upazilaId: "", postOfficeStr: ""})}
+                  required
+                >
+                  <option value="">Division *</option>
+                  {divisions.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
+                  <option value="OTHER">Other / Custom</option>
+                </select>
+                {form.divisionId === "OTHER" && (
+                  <Input placeholder="Custom Division" value={form.customDivision} onChange={e => setForm({...form, customDivision: e.target.value})} required />
+                )}
+              </div>
 
-              <Input 
-                placeholder="City / Area *" 
-                value={form.city} 
-                onChange={(e) => setForm({ ...form, city: e.target.value })} 
-                required 
-              />
-              
-              <Input 
-                placeholder="Sub-district (Optional)" 
-                list="subdistrict-list"
-                value={form.subDistrict} 
-                onChange={(e) => setForm({ ...form, subDistrict: e.target.value })} 
-              />
-              <datalist id="subdistrict-list">
-                {SUB_DISTRICTS.map((d) => <option key={d} value={d} />)}
-              </datalist>
+              {/* District */}
+              <div className="space-y-1">
+                {(form.divisionId && form.divisionId !== "OTHER") && (
+                  <select 
+                    className="input-field w-full"
+                    value={form.districtId}
+                    onChange={(e) => setForm({...form, districtId: e.target.value, upazilaId: "", postOfficeStr: ""})}
+                    required
+                  >
+                    <option value="">District *</option>
+                    {districts.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
+                    <option value="OTHER">Other / Custom</option>
+                  </select>
+                )}
+                {form.districtId === "OTHER" && (
+                   <Input placeholder="Custom District" value={form.customDistrict} onChange={e => setForm({...form, customDistrict: e.target.value})} required />
+                )}
+              </div>
 
-              <Input 
-                placeholder="Post Office (Optional)" 
-                value={form.postOffice} 
-                onChange={(e) => setForm({ ...form, postOffice: e.target.value })} 
-              />
+              {/* Upazila */}
+              <div className="space-y-1">
+                {(form.districtId && form.districtId !== "OTHER") && (
+                  <select 
+                    className="input-field w-full"
+                    value={form.upazilaId}
+                    onChange={(e) => setForm({...form, upazilaId: e.target.value, postOfficeStr: ""})}
+                  >
+                    <option value="">Sub-district (Optional)</option>
+                    {upazilas.map(u => <option key={u.value} value={u.value}>{u.label}</option>)}
+                    <option value="OTHER">Other / Custom</option>
+                  </select>
+                )}
+                {form.upazilaId === "OTHER" && (
+                   <Input placeholder="Custom Sub-district" value={form.customUpazila} onChange={e => setForm({...form, customUpazila: e.target.value})} />
+                )}
+              </div>
+
+              {/* Post Office */}
+              <div className="space-y-1">
+                {(form.districtId && form.districtId !== "OTHER" && form.upazilaId !== "OTHER") && (
+                  <select 
+                    className="input-field w-full"
+                    value={form.postOfficeStr}
+                    onChange={(e) => setForm({...form, postOfficeStr: e.target.value})}
+                  >
+                    <option value="">Post Office (Optional)</option>
+                    {filteredPostOffices.map((p, idx) => (
+                      <option key={idx} value={p.postOffice + " - " + p.postCode}>{p.postOffice} - {p.postCode}</option>
+                    ))}
+                    {filteredPostOffices.length === 0 && <option value="NONE" disabled>No post offices found</option>}
+                    <option value="OTHER">Other / Custom</option>
+                  </select>
+                )}
+                {form.postOfficeStr === "OTHER" && (
+                   <Input placeholder="Custom Post Office" value={form.customPostOffice} onChange={e => setForm({...form, customPostOffice: e.target.value})} />
+                )}
+              </div>
             </div>
           </div>
 
-          <Input
-            id="shopName"
-            label="Shop Details (Optional)"
-            placeholder="Shop name or stall number"
-            value={form.shopName}
-            onChange={(e) => setForm({ ...form, shopName: e.target.value })}
-          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              id="shopName"
+              label="Shop Details (Optional)"
+              placeholder="Shop name or stall number"
+              value={form.shopName}
+              onChange={(e) => setForm({ ...form, shopName: e.target.value })}
+            />
+
+            <Input
+              id="purchaseUrl"
+              label="Online Purchase Link (Optional)"
+              placeholder="https://..."
+              type="url"
+              value={form.purchaseUrl}
+              onChange={(e) => setForm({ ...form, purchaseUrl: e.target.value })}
+            />
+          </div>
 
           <div className="space-y-1.5">
             <label className="block text-sm font-medium">Transaction Type</label>
@@ -223,7 +322,7 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
                   className={`flex-1 rounded-lg border px-4 py-2.5 text-sm font-medium capitalize transition ${
                     form.priceType === type
                       ? "border-primary bg-primary/10 text-primary"
-                      : "border-gray-300 dark:border-border-dark"
+                      : "border-gray-300 dark:border-border-dark hover:bg-gray-50 dark:hover:bg-gray-800"
                   }`}
                 >
                   {type}
@@ -249,7 +348,7 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
             <div className={form.priceType === "fixed" ? "col-span-2" : ""}>
               <Input
                 id="finalPrice"
-                label={form.priceType === "fixed" ? "Fixed Price (BDT)" : "Final Paid Price (BDT)"}
+                label={form.priceType === "fixed" ? "Price (BDT)" : "Final Paid Price (BDT)"}
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]*"
@@ -263,44 +362,35 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
 
           <div className="space-y-1.5">
             <label className="block text-sm font-medium">Photo / Receipt (Optional)</label>
-            {!photo ? (
-              <div
-                onClick={() => fileRef.current?.click()}
-                className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed border-gray-300 p-6 transition hover:border-primary dark:border-border-dark"
-              >
-                <Upload className="h-8 w-8 text-muted" />
-                <p className="text-sm text-muted">Click to upload product photo or receipt</p>
-              </div>
-            ) : (
-              <div className="relative overflow-hidden rounded-lg border border-gray-200 bg-gray-50 p-2 dark:border-border-dark dark:bg-gray-800">
-                <img src={URL.createObjectURL(photo)} alt="Preview" className="max-h-40 w-full object-contain rounded-md" />
-                <Button 
-                  type="button" 
-                  variant="danger" 
-                  size="sm" 
-                  className="absolute right-4 top-4"
-                  onClick={() => setPhoto(null)}
-                >
-                  Remove
-                </Button>
-              </div>
-            )}
+            <div
+              onClick={() => fileRef.current?.click()}
+              className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-gray-50/50 p-6 transition hover:border-primary dark:border-gray-700 dark:bg-gray-800/20"
+            >
+              {photo ? (
+                <div className="flex items-center gap-2 text-primary">
+                  <div className="h-2 w-2 rounded-full bg-green-500" />
+                  <span className="text-sm font-medium truncate max-w-[200px]">{photo.name}</span>
+                </div>
+              ) : (
+                <span className="text-sm text-gray-500">Click to upload photo</span>
+              )}
+            </div>
             <input
-              ref={fileRef}
               type="file"
-              accept="image/*"
+              ref={fileRef}
               className="hidden"
-              onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+              accept="image/*"
+              onChange={(e) => setPhoto(e.target.files?.[0] || null)}
             />
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="review" className="block text-sm font-medium">
-              Review / Bargaining Tips (Optional)
+            <label className="block text-sm font-medium" htmlFor="review">
+              Review / Details (Optional)
             </label>
             <textarea
               id="review"
-              rows={3}
+              rows={2}
               className="input-field resize-none"
               placeholder="Share your bargaining experience..."
               value={form.review}

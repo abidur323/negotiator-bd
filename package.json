@@ -9,6 +9,7 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "bd-geo-info": "^5.0.3",
     "clsx": "^2.1.1",
     "firebase": "^11.6.0",
     "lucide-react": "^0.487.0",

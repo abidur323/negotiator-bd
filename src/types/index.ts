@@ -28,8 +28,12 @@ export type VerificationStatus = "verified" | "pending" | "rejected";
 export interface PriceReport {
   id: string;
   productName: string;
-  marketLocation: string;
+  marketLocation: string; // The legacy string representation
+  district?: string;
+  subDistrict?: string;
+  postOffice?: string;
   shopName?: string;
+  purchaseUrl?: string; // Optional link for online purchases
   askingPrice: number;
   finalPrice: number;
   priceType: PriceType;

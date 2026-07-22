@@ -1,6 +1,6 @@
 "use client";
 
-import { ThumbsUp, MapPin, Store, Trash2 } from "lucide-react";
+import { ThumbsUp, MapPin, Store, Trash2, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { formatCurrency } from "@/lib/utils";
 import { voteOnReport, deletePriceReport } from "@/lib/firestore";
@@ -66,6 +66,17 @@ export function ItemListingRow({ report, onDelete }: ItemListingRowProps) {
               <Store className="h-3.5 w-3.5" />
               {report.shopName}
             </span>
+          )}
+          {report.purchaseUrl && (
+            <a 
+              href={report.purchaseUrl} 
+              target="_blank" 
+              rel="noopener noreferrer" 
+              className="flex items-center gap-1 text-primary hover:underline"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Online Link
+            </a>
           )}
         </div>
       </div>
