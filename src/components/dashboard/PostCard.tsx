@@ -87,7 +87,7 @@ export function PostCard({ report, onDelete }: PostCardProps) {
       return;
     }
     
-    let newVote = currentVote;
+    let newVote: "up" | "down" | "none" = currentVote as "up" | "down" | "none";
 
     if (currentVote === type) {
       newVote = "none";
