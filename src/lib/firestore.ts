@@ -103,7 +103,7 @@ export async function getAllUsers(): Promise<UserProfile[]> {
 // ─── Price Reports ───────────────────────────────────────
 
 export async function deletePriceReport(id: string): Promise<void> {
-  const ref = doc(db, "reports", id);
+  const ref = doc(db, "priceReports", id);
   await deleteDoc(ref);
 }
 
