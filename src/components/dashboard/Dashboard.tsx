@@ -22,6 +22,7 @@ export function Dashboard() {
   const { user } = useAuth();
   const searchParams = useSearchParams();
   const searchQuery = searchParams.get("q")?.toLowerCase() || "";
+  const postId = searchParams.get("post");
   
   const [reports, setReports] = useState<PriceReport[]>([]);
   const [loading, setLoading] = useState(true);
@@ -62,6 +63,11 @@ export function Dashboard() {
   }, [myPendingCount, showPending]);
 
   const filtered = useMemo(() => {
+    if (postId) {
+      const specificPost = reports.find(r => r.id === postId);
+      return specificPost ? [specificPost] : [];
+    }
+
     let result = reports;
 
     if (showPending && user) {
@@ -92,7 +98,7 @@ export function Dashboard() {
     }
 
     return result;
-  }, [reports, showPending, user, searchQuery, sortBy]);
+  }, [reports, showPending, user, searchQuery, sortBy, postId]);
 
   // Compute stats
   const now = new Date();
@@ -123,8 +129,20 @@ export function Dashboard() {
               </div>
             )}
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              {/* Verification Tabs */}
+            {postId && (
+              <div className="mb-2">
+                <button 
+                  onClick={() => window.history.back()} 
+                  className="flex items-center gap-2 text-sm font-semibold text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition"
+                >
+                  ← Back to Feed
+                </button>
+              </div>
+            )}
+
+            {!postId && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                {/* Verification Tabs */}
               <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-2 py-2 shadow-sm dark:border-border-dark dark:bg-gray-900 w-fit">
                 <button
                   onClick={() => setShowPending(false)}
@@ -188,12 +206,13 @@ export function Dashboard() {
                 </div>
               )}
             </div>
+            )}
 
             <div className="flex flex-col gap-4">
               {!loading && filtered.length === 0 && (
                 <div className="flex flex-col items-center justify-center rounded-xl border border-gray-200 bg-white py-16 shadow-sm dark:border-border-dark dark:bg-gray-900">
                   <p className="text-gray-500">
-                    {searchQuery ? "No posts match your search." : (showPending ? "You have no pending posts." : "No verified reports yet. Be the first to post!")}
+                    {postId ? "Post not found or has been deleted." : searchQuery ? "No posts match your search." : (showPending ? "You have no pending posts." : "No verified reports yet. Be the first to post!")}
                   </p>
                 </div>
               )}
