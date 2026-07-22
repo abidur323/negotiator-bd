@@ -333,7 +333,7 @@ export function TopNav() {
             <Button onClick={handleSendVerification} className="w-full bg-blue-600 hover:bg-blue-700 text-white" disabled={sendingEmail}>
               {sendingEmail ? "Sending..." : "Send Verification Link"}
             </Button>
-            <Button variant="outline" onClick={handleReloadUser} className="w-full border-emerald-500 text-emerald-600 hover:bg-emerald-50 dark:border-emerald-600 dark:text-emerald-500 dark:hover:bg-emerald-950">
+            <Button variant="secondary" onClick={handleReloadUser} className="w-full border-emerald-500 text-emerald-600 hover:bg-emerald-50 dark:border-emerald-600 dark:text-emerald-500 dark:hover:bg-emerald-950">
               I&apos;ve Verified My Email
             </Button>
             <Button variant="ghost" onClick={() => setShowVerifyModal(false)} className="w-full text-gray-500">
