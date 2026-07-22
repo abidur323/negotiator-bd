@@ -125,11 +125,6 @@ export default function AdminUsersPage() {
                         <td className="py-3 pr-4">
                           <div className="flex items-center gap-2">
                             <p className="font-medium truncate max-w-[200px]">{user.displayName}</p>
-                            {user.isEmailVerified && (
-                              <span title="Verified Email" className="flex items-center justify-center">
-                                <CheckCircle className="h-4 w-4 text-emerald-500" />
-                              </span>
-                            )}
                           </div>
                           <p className="text-xs text-muted truncate max-w-[200px]">{user.email}</p>
                         </td>

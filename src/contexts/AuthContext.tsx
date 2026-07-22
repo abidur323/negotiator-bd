@@ -22,6 +22,7 @@ import { auth, googleProvider } from "@/lib/firebase";
 import {
   getUserProfile,
   createUserProfile,
+  updateUserProfile,
 } from "@/lib/firestore";
 import type { UserProfile } from "@/types";
 
@@ -79,6 +80,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUser(null);
           setProfile(null);
         } else {
+          // Sync photoURL if missing in profile
+          if (u.photoURL && p && p.avatarUrl !== u.photoURL) {
+            await updateUserProfile(u.uid, { avatarUrl: u.photoURL });
+            p.avatarUrl = u.photoURL;
+          }
+          
           setUser(u);
           setProfile(p);
         }
