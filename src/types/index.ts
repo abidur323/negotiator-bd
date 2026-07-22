@@ -63,6 +63,7 @@ export interface Comment {
   postId: string;
   authorId: string;
   authorName: string;
+  authorAvatarUrl?: string;
   content: string;
   parentId: string | null;
   createdAt: Date;

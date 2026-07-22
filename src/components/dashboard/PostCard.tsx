@@ -147,6 +147,7 @@ export function PostCard({ report, onDelete }: PostCardProps) {
         postId: report.id,
         authorId: user.uid,
         authorName: profile.displayName || profile.username || "Anonymous",
+        authorAvatarUrl: profile.avatarUrl || "",
         content: commentText.trim(),
         parentId: replyTo?.id || null,
       });
@@ -411,9 +412,13 @@ export function PostCard({ report, onDelete }: PostCardProps) {
                   <div key={comment.id} className="flex flex-col gap-3">
                     <div className="flex gap-3">
                       <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
-                         <div className="flex h-full items-center justify-center font-bold text-gray-500">
-                            {comment.authorName.charAt(0)}
-                         </div>
+                         {comment.authorAvatarUrl ? (
+                           <img src={comment.authorAvatarUrl} alt="" className="h-full w-full object-cover" />
+                         ) : (
+                           <div className="flex h-full items-center justify-center font-bold text-gray-500">
+                              {comment.authorName.charAt(0)}
+                           </div>
+                         )}
                       </div>
                       <div className="flex-1">
                         <div className="flex items-center gap-2">
@@ -440,13 +445,17 @@ export function PostCard({ report, onDelete }: PostCardProps) {
                     
                     {/* Render Replies */}
                     {getReplies(comment.id).length > 0 && (
-                      <div className="pl-6 md:pl-10 space-y-3 mt-1 border-l-2 border-gray-100 dark:border-gray-800">
+                       <div className="pl-6 md:pl-10 space-y-3 mt-1 border-l-2 border-gray-100 dark:border-gray-800">
                         {getReplies(comment.id).map(reply => (
                            <div key={reply.id} className="flex gap-3 pl-3">
                              <div className="h-6 w-6 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700 mt-1">
-                                <div className="flex h-full items-center justify-center text-xs font-bold text-gray-500">
-                                   {reply.authorName.charAt(0)}
-                                </div>
+                                {reply.authorAvatarUrl ? (
+                                  <img src={reply.authorAvatarUrl} alt="" className="h-full w-full object-cover" />
+                                ) : (
+                                  <div className="flex h-full items-center justify-center text-xs font-bold text-gray-500">
+                                     {reply.authorName.charAt(0)}
+                                  </div>
+                                )}
                              </div>
                              <div className="flex-1">
                                <div className="flex items-center gap-2">
