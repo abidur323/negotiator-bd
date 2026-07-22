@@ -11,11 +11,11 @@ import { X } from "lucide-react";
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<UserProfile[]>([]);
+  const [allReports, setAllReports] = useState<PriceReport[]>([]);
   const [loading, setLoading] = useState(true);
   
   const [selectedUserPosts, setSelectedUserPosts] = useState<PriceReport[] | null>(null);
   const [selectedUserName, setSelectedUserName] = useState("");
-  const [loadingPosts, setLoadingPosts] = useState(false);
 
   useEffect(() => {
     load();
@@ -24,8 +24,12 @@ export default function AdminUsersPage() {
   async function load() {
     setLoading(true);
     try {
-      const data = await getAllUsers();
-      setUsers(data);
+      const [usersData, reportsData] = await Promise.all([
+        getAllUsers(),
+        import("@/lib/firestore").then(m => m.getPriceReports())
+      ]);
+      setUsers(usersData);
+      setAllReports(reportsData);
     } catch (err) {
       console.error(err);
     } finally {
@@ -76,18 +80,11 @@ export default function AdminUsersPage() {
     }
   };
 
-  const handleViewPosts = async (uid: string, name: string) => {
+  const handleViewPosts = (uid: string, name: string) => {
     setSelectedUserName(name);
-    setLoadingPosts(true);
-    setSelectedUserPosts([]);
-    try {
-      const posts = await getMyPriceReports(uid);
-      setSelectedUserPosts(posts);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setLoadingPosts(false);
-    }
+    // Filter active posts (verified or pending, exclude rejected)
+    const posts = allReports.filter(r => r.submittedBy === uid && r.verificationStatus !== "rejected");
+    setSelectedUserPosts(posts);
   };
 
   return (
@@ -121,6 +118,8 @@ export default function AdminUsersPage() {
                 ) : (
                   users.map((user) => {
                     const suspended = user.isSuspended && user.suspendedUntil && user.suspendedUntil.getTime() > Date.now();
+                    const activePostsCount = allReports.filter(r => r.submittedBy === user.uid && r.verificationStatus !== "rejected").length;
+                    
                     return (
                       <tr key={user.uid} className="border-b border-gray-100 dark:border-gray-800 last:border-0">
                         <td className="py-3 pr-4">
@@ -144,7 +143,7 @@ export default function AdminUsersPage() {
                              onClick={() => handleViewPosts(user.uid, user.displayName)}
                              className="text-primary hover:underline font-bold bg-primary/10 px-2 py-1 rounded-full text-xs"
                            >
-                             {user.totalReports} posts
+                             {activePostsCount} posts
                            </button>
                         </td>
                         <td className="py-3 pr-4">
@@ -200,11 +199,9 @@ export default function AdminUsersPage() {
             </div>
             
             <div className="p-4 overflow-y-auto flex-1 space-y-4">
-              {loadingPosts ? (
-                <p className="text-center py-12 text-muted animate-pulse">Loading posts...</p>
-              ) : selectedUserPosts.length === 0 ? (
+              {selectedUserPosts.length === 0 ? (
                 <div className="text-center py-12 border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-xl">
-                  <p className="text-muted">This user has not submitted any posts yet.</p>
+                  <p className="text-muted">This user has not submitted any active posts yet.</p>
                 </div>
               ) : (
                 selectedUserPosts.map(post => (
