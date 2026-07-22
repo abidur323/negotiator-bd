@@ -29,8 +29,25 @@ export function PostCard({ report, onDelete }: PostCardProps) {
   const upvotedBy = report.upvotedBy || [];
   const downvotedBy = report.downvotedBy || [];
   
-  const currentVote = user ? (upvotedBy.includes(user.uid) ? "up" : downvotedBy.includes(user.uid) ? "down" : "none") : "none";
-  const score = upvotedBy.length - downvotedBy.length;
+  const serverVote = user ? (upvotedBy.includes(user.uid) ? "up" : downvotedBy.includes(user.uid) ? "down" : "none") : "none";
+  const serverScore = upvotedBy.length - downvotedBy.length;
+  
+  const [localVote, setLocalVote] = useState<"up" | "down" | "none" | null>(null);
+
+  // Sync with server if the server state changes
+  useEffect(() => {
+    setLocalVote(null);
+  }, [report.upvotedBy, report.downvotedBy]);
+
+  const currentVote = localVote !== null ? localVote : serverVote;
+  
+  let displayedScore = serverScore;
+  if (localVote !== null && localVote !== serverVote) {
+    if (serverVote === "up") displayedScore -= 1;
+    if (serverVote === "down") displayedScore += 1;
+    if (localVote === "up") displayedScore += 1;
+    if (localVote === "down") displayedScore -= 1;
+  }
   const [deleting, setDeleting] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [comments, setComments] = useState<Comment[]>([]);
@@ -87,7 +104,7 @@ export function PostCard({ report, onDelete }: PostCardProps) {
       return;
     }
     
-    let newVote: "up" | "down" | "none" = currentVote as "up" | "down" | "none";
+    let newVote: "up" | "down" | "none" = currentVote;
 
     if (currentVote === type) {
       newVote = "none";
@@ -95,11 +112,14 @@ export function PostCard({ report, onDelete }: PostCardProps) {
       newVote = type;
     }
 
+    setLocalVote(newVote);
+
     try {
       await toggleVote(report.id, user.uid, newVote);
     } catch (error) {
       console.error("Vote failed:", error);
       alert("Failed to register vote.");
+      setLocalVote(serverVote);
     }
   };
 
@@ -186,7 +206,7 @@ export function PostCard({ report, onDelete }: PostCardProps) {
           <ArrowBigUp className={`h-6 w-6 ${currentVote === "up" ? "fill-orange-500" : ""}`} />
         </button>
         <span className={`text-sm font-bold ${currentVote === "up" ? "text-orange-500" : currentVote === "down" ? "text-indigo-500" : "text-gray-700 dark:text-gray-300"}`}>
-          {score}
+          {displayedScore}
         </span>
         <button 
           onClick={() => handleVote("down")}
