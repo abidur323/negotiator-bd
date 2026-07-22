@@ -6,7 +6,6 @@ import {
   Home,
   TrendingUp,
   Bookmark,
-  Trophy,
   Settings,
   ShieldAlert,
 } from "lucide-react";
@@ -20,7 +19,6 @@ export function UserSidebar() {
   const links = [
     { href: "/", label: "Home", icon: Home },
     { href: "/popular", label: "Popular Markets", icon: TrendingUp },
-    { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
   ];
 
   if (user) {

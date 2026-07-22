@@ -15,9 +15,13 @@ export default function AdminModerationPage() {
     getPriceReports("pending").then(setReports).catch(() => {});
   }, []);
 
-  const handleModerate = async (id: string, submitterId: string, status: "verified" | "rejected") => {
-    await moderateReport(id, status, submitterId);
-    setReports((prev) => prev.filter((r) => r.id !== id));
+  const handleAction = async (id: string, status: "verified" | "rejected") => {
+    try {
+      await moderateReport(id, status);
+      setReports((prev) => prev.filter((r) => r.id !== id));
+    } catch (e) {
+      console.error(e);
+    }
   };
 
   return (
@@ -49,14 +53,15 @@ export default function AdminModerationPage() {
                 <div className="flex gap-2">
                   <Button
                     size="sm"
-                    onClick={() => handleModerate(report.id, report.submittedBy, "verified")}
+                    className="flex-1 bg-green-600 hover:bg-green-700"
+                    onClick={() => handleAction(report.id, "verified")}
                   >
                     Approve
                   </Button>
                   <Button
                     variant="danger"
                     size="sm"
-                    onClick={() => handleModerate(report.id, report.submittedBy, "rejected")}
+                    onClick={() => handleAction(report.id, "rejected")}
                   >
                     Reject
                   </Button>

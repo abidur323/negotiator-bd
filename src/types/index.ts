@@ -9,8 +9,6 @@ export interface UserProfile {
   avatarUrl: string;
   role: UserRole;
   primaryRegion: string;
-  reputationPoints: number;
-  verifiedReports: number;
   totalReports: number;
   notifications: {
     productAlerts: boolean;
@@ -38,7 +36,9 @@ export interface PriceReport {
   finalPrice: number;
   priceType: PriceType;
   verificationStatus: VerificationStatus;
-  voteCount: number;
+  voteCount: number; // Keep for legacy compatibility if needed
+  upvotedBy: string[];
+  downvotedBy: string[];
   photoUrl?: string;
   review?: string;
   submittedBy: string;
@@ -54,12 +54,14 @@ export interface PlatformMetrics {
   verifiedPrices: number;
 }
 
-export interface LeaderboardEntry {
-  uid: string;
-  displayName: string;
-  username: string;
-  reputationPoints: number;
-  verifiedBadge: boolean;
+export interface Comment {
+  id: string;
+  postId: string;
+  authorId: string;
+  authorName: string;
+  content: string;
+  parentId: string | null;
+  createdAt: Date;
 }
 
 export interface DonationTier {

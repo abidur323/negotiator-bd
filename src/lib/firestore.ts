@@ -10,7 +10,6 @@ import {
   query,
   where,
   orderBy,
-  limit,
   serverTimestamp,
   Timestamp,
   increment,
@@ -21,7 +20,6 @@ import type {
   UserProfile,
   PriceReport,
   PlatformMetrics,
-  LeaderboardEntry,
   DonationRecord,
 } from "@/types";
 
@@ -46,8 +44,6 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
     avatarUrl: d.avatarUrl ?? "",
     role: d.role ?? "member",
     primaryRegion: d.primaryRegion ?? "Dhaka",
-    reputationPoints: d.reputationPoints ?? 0,
-    verifiedReports: d.verifiedReports ?? 0,
     totalReports: d.totalReports ?? 0,
     notifications: d.notifications ?? {
       productAlerts: true,
@@ -72,8 +68,6 @@ export async function createUserProfile(
     avatarUrl: data.avatarUrl ?? "",
     role: "member",
     primaryRegion: "Dhaka",
-    reputationPoints: 0,
-    verifiedReports: 0,
     totalReports: 0,
     notifications: {
       productAlerts: true,
@@ -139,11 +133,13 @@ export async function getPriceReports(
 }
 
 export async function submitPriceReport(
-  data: Omit<PriceReport, "id" | "createdAt" | "voteCount" | "verificationStatus">
+  data: Omit<PriceReport, "id" | "createdAt" | "voteCount" | "upvotedBy" | "downvotedBy" | "verificationStatus">
 ): Promise<string> {
   const docData: Record<string, unknown> = {
     ...data,
     voteCount: 0,
+    upvotedBy: [],
+    downvotedBy: [],
     verificationStatus: "pending",
     createdAt: serverTimestamp(),
   };
@@ -156,26 +152,50 @@ export async function submitPriceReport(
   return docRef.id;
 }
 
-export async function voteOnReport(reportId: string): Promise<void> {
-  await updateDoc(doc(db, "priceReports", reportId), {
-    voteCount: increment(1),
-  });
+export async function toggleVote(reportId: string, userId: string, voteType: "up" | "down" | "none"): Promise<void> {
+  const ref = doc(db, "priceReports", reportId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) return;
+  const data = snap.data();
+  let upvotedBy = (data.upvotedBy || []) as string[];
+  let downvotedBy = (data.downvotedBy || []) as string[];
+
+  upvotedBy = upvotedBy.filter(id => id !== userId);
+  downvotedBy = downvotedBy.filter(id => id !== userId);
+
+  if (voteType === "up") upvotedBy.push(userId);
+  if (voteType === "down") downvotedBy.push(userId);
+
+  await updateDoc(ref, { upvotedBy, downvotedBy });
 }
 
 export async function moderateReport(
   reportId: string,
-  status: "verified" | "rejected",
-  submitterId: string
+  status: "verified" | "rejected"
 ): Promise<void> {
   await updateDoc(doc(db, "priceReports", reportId), {
     verificationStatus: status,
   });
-  if (status === "verified") {
-    await updateDoc(doc(db, "users", submitterId), {
-      verifiedReports: increment(1),
-      reputationPoints: increment(10),
-    });
-  }
+}
+
+// ─── Comments ────────────────────────────────────────────
+
+export async function getComments(postId: string): Promise<import("@/types").Comment[]> {
+  const snap = await getDocs(
+    query(collection(db, "comments"), where("postId", "==", postId), orderBy("createdAt", "asc"))
+  );
+  return snap.docs.map((d) => ({
+    id: d.id,
+    ...d.data(),
+    createdAt: toDate(d.data().createdAt),
+  })) as import("@/types").Comment[];
+}
+
+export async function addComment(data: Omit<import("@/types").Comment, "id" | "createdAt">): Promise<void> {
+  await addDoc(collection(db, "comments"), {
+    ...data,
+    createdAt: serverTimestamp(),
+  });
 }
 
 // ─── Metrics & Leaderboard ───────────────────────────────
@@ -205,32 +225,7 @@ export async function getPlatformMetrics(): Promise<PlatformMetrics> {
   };
 }
 
-export async function getLeaderboard(
-  region?: string,
-  count = 10
-): Promise<LeaderboardEntry[]> {
-  let q = query(
-    collection(db, "users"),
-    orderBy("reputationPoints", "desc"),
-    limit(count)
-  );
-  if (region) {
-    q = query(
-      collection(db, "users"),
-      where("primaryRegion", "==", region),
-      orderBy("reputationPoints", "desc"),
-      limit(count)
-    );
-  }
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => ({
-    uid: d.id,
-    displayName: d.data().displayName,
-    username: d.data().username,
-    reputationPoints: d.data().reputationPoints ?? 0,
-    verifiedBadge: (d.data().verifiedReports ?? 0) >= 5,
-  }));
-}
+
 
 // ─── Donations ───────────────────────────────────────────
 

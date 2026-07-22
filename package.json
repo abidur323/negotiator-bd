@@ -11,6 +11,7 @@
   "dependencies": {
     "bd-geo-info": "^5.0.3",
     "clsx": "^2.1.1",
+    "date-fns": "^4.4.0",
     "firebase": "^11.6.0",
     "lucide-react": "^0.487.0",
     "next": "^15.2.4",

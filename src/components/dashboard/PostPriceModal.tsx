@@ -364,12 +364,12 @@ export function PostPriceModal({ open, onClose }: PostPriceModalProps) {
             <label className="block text-sm font-medium">Photo / Receipt (Optional)</label>
             <div
               onClick={() => fileRef.current?.click()}
-              className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-gray-50/50 p-6 transition hover:border-primary dark:border-gray-700 dark:bg-gray-800/20"
+              className="relative flex cursor-pointer flex-col items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-gray-300 bg-gray-50/50 p-6 transition hover:border-primary dark:border-gray-700 dark:bg-gray-800/20"
             >
               {photo ? (
-                <div className="flex items-center gap-2 text-primary">
-                  <div className="h-2 w-2 rounded-full bg-green-500" />
-                  <span className="text-sm font-medium truncate max-w-[200px]">{photo.name}</span>
+                <div className="flex flex-col items-center gap-2">
+                  <img src={URL.createObjectURL(photo)} alt="Preview" className="h-32 w-auto object-contain rounded-md" />
+                  <span className="text-sm font-medium truncate max-w-[200px] text-primary">{photo.name}</span>
                 </div>
               ) : (
                 <span className="text-sm text-gray-500">Click to upload photo</span>

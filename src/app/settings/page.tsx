@@ -155,19 +155,7 @@ export default function SettingsPage() {
                     onChange={(e) => setForm({ ...form, bio: e.target.value })}
                   />
                 </div>
-                <div className="rounded-lg bg-gray-50 p-4 dark:bg-gray-800">
-                  <p className="text-sm font-medium">Contribution Overview</p>
-                  <div className="mt-2 grid grid-cols-2 gap-4 text-sm">
-                    <div>
-                      <p className="text-muted">Reputation</p>
-                      <p className="text-lg font-bold">{profile?.reputationPoints ?? 0} pts</p>
-                    </div>
-                    <div>
-                      <p className="text-muted">Verified Reports</p>
-                      <p className="text-lg font-bold">{profile?.verifiedReports ?? 0}</p>
-                    </div>
-                  </div>
-                </div>
+
                 <div className="flex items-center gap-4">
                   <Button onClick={handleSaveProfile} disabled={saving}>
                     {saving ? "Saving..." : "Save Profile"}

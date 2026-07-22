@@ -28,7 +28,7 @@ export default function AdminReviewsPage() {
 
   async function handleModerate(report: PriceReport, action: "verified" | "rejected") {
     try {
-      await moderateReport(report.id, action, report.submittedBy);
+      await moderateReport(report.id, action);
       // Remove from list
       setReports((prev) => prev.filter((r) => r.id !== report.id));
     } catch (err) {
