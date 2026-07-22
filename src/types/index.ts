@@ -75,7 +75,7 @@ export interface AppNotification {
   actorId: string; // The person who performed the action
   actorName: string;
   actorAvatarUrl?: string;
-  type: "upvote" | "downvote" | "comment" | "reply" | "system";
+  type: "upvote" | "downvote" | "comment" | "reply" | "system" | "verified" | "rejected";
   postId: string;
   postTitle?: string;
   isRead: boolean;

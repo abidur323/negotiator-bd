@@ -230,9 +230,24 @@ export async function moderateReport(
   reportId: string,
   status: "verified" | "rejected"
 ): Promise<void> {
-  await updateDoc(doc(db, "priceReports", reportId), {
-    verificationStatus: status,
-  });
+  const ref = doc(db, "priceReports", reportId);
+  const snap = await getDoc(ref);
+  if (snap.exists()) {
+    const data = snap.data();
+    await updateDoc(ref, {
+      verificationStatus: status,
+    });
+    
+    await createNotification(
+      data.submittedBy,
+      "system",
+      "System",
+      "",
+      status,
+      reportId,
+      data.productName
+    );
+  }
 }
 
 // ─── Comments ────────────────────────────────────────────
@@ -327,7 +342,7 @@ export async function createNotification(
   actorId: string,
   actorName: string,
   actorAvatarUrl: string | undefined,
-  type: "upvote" | "downvote" | "comment" | "reply",
+  type: "upvote" | "downvote" | "comment" | "reply" | "verified" | "rejected",
   postId: string,
   postTitle?: string
 ) {

@@ -42,8 +42,7 @@ export function TopNav() {
     if (!user) return;
     const q = query(
       collection(db, "notifications"),
-      where("userId", "==", user.uid),
-      orderBy("createdAt", "desc")
+      where("userId", "==", user.uid)
     );
     
     let isInitialLoad = true;
@@ -53,6 +52,8 @@ export function TopNav() {
         ...d.data(),
         createdAt: toDate(d.data().createdAt)
       })) as AppNotification[];
+      
+      data.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       
       const unread = data.filter(n => !n.isRead).length;
       
@@ -76,11 +77,12 @@ export function TopNav() {
 
 
   const getNotifText = (n: AppNotification) => {
-    if (n.type === "system") return "";
     if (n.type === "upvote") return `upvoted your post`;
     if (n.type === "downvote") return `downvoted your post`;
     if (n.type === "comment") return `commented on your post`;
     if (n.type === "reply") return `replied to your comment`;
+    if (n.type === "verified") return `approved your post`;
+    if (n.type === "rejected") return `rejected your post`;
     return `interacted with you`;
   };
 
@@ -135,9 +137,9 @@ export function TopNav() {
                       className={`flex gap-3 p-3 border-b border-gray-100 dark:border-gray-800 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50 transition ${!n.isRead ? 'bg-primary/5 dark:bg-primary/5' : ''}`}
                     >
                       <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
-                        {n.type === "system" ? (
-                          <div className="flex h-full items-center justify-center font-bold text-red-500 text-sm bg-red-50 dark:bg-red-900/20">
-                            !
+                        {n.actorId === "system" ? (
+                          <div className={`flex h-full items-center justify-center font-bold text-sm ${n.type === "rejected" ? "text-red-500 bg-red-50 dark:bg-red-900/20" : "text-emerald-500 bg-emerald-50 dark:bg-emerald-900/20"}`}>
+                            {n.type === "rejected" ? "!" : "✓"}
                           </div>
                         ) : n.actorAvatarUrl ? (
                           <img src={n.actorAvatarUrl} alt="" className="h-full w-full object-cover" />
