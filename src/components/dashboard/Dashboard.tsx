@@ -29,6 +29,7 @@ export function Dashboard() {
   const [sortBy, setSortBy] = useState<"newest" | "best" | "popular">("newest");
   const [timeframe, setTimeframe] = useState<"daily" | "monthly" | "yearly" | "alltime">("alltime");
   const [totalUsers, setTotalUsers] = useState(0);
+  const [verifiedUsersCount, setVerifiedUsersCount] = useState(0);
 
   useEffect(() => {
     const q = query(collection(db, "priceReports"), orderBy("createdAt", "desc"));
@@ -48,6 +49,7 @@ export function Dashboard() {
 
     getPlatformMetrics().then(metrics => {
       setTotalUsers(metrics.activeMembers);
+      setVerifiedUsersCount(metrics.verifiedUsers);
     }).catch(console.error);
 
     return () => unsubscribe();
@@ -232,6 +234,18 @@ export function Dashboard() {
                     <div>
                       <p className="text-sm text-gray-500 dark:text-gray-400 font-medium">Total Users</p>
                       <p className="text-2xl font-bold text-gray-900 dark:text-white">{totalUsers}</p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="bg-emerald-100 dark:bg-emerald-900/30 p-2.5 rounded-lg text-emerald-600 dark:text-emerald-400">
+                      <Award className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <p className="text-sm text-gray-500 dark:text-gray-400 font-medium">Verified Users</p>
+                      <p className="text-2xl font-bold text-gray-900 dark:text-white">{verifiedUsersCount}</p>
                     </div>
                   </div>
                 </div>

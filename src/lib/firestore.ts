@@ -245,16 +245,45 @@ export async function addComment(data: Omit<import("@/types").Comment, "id" | "c
     const postData = postSnap.data();
     const actorSnap = await getDoc(doc(db, "users", data.authorId));
     const actorAvatarUrl = actorSnap.exists() ? actorSnap.data().avatarUrl : "";
-    
     if (data.parentId) {
       const parentSnap = await getDoc(doc(db, "comments", data.parentId));
       if (parentSnap.exists()) {
-        const parentAuthorId = parentSnap.data().authorId;
-        await createNotification(parentAuthorId, data.authorId, data.authorName, actorAvatarUrl, "reply", data.postId, postData.productName);
+        const parentData = parentSnap.data();
+        if (parentData.authorId !== data.authorId) {
+          await createNotification(
+            parentData.authorId,
+            data.authorId,
+            actorSnap.exists() ? actorSnap.data().displayName || "Someone" : "Someone",
+            actorAvatarUrl,
+            "reply",
+            data.postId,
+            postData.productName
+          );
+        }
       }
-    } else {
-      await createNotification(postData.submittedBy, data.authorId, data.authorName, actorAvatarUrl, "comment", data.postId, postData.productName);
+    } else if (postData.submittedBy !== data.authorId) {
+      await createNotification(
+        postData.submittedBy,
+        data.authorId,
+        actorSnap.exists() ? actorSnap.data().displayName || "Someone" : "Someone",
+        actorAvatarUrl,
+        "comment",
+        data.postId,
+        postData.productName
+      );
     }
+  }
+}
+
+export async function deleteComment(commentId: string, postId: string): Promise<void> {
+  await deleteDoc(doc(db, "comments", commentId));
+  
+  const postRef = doc(db, "priceReports", postId);
+  const postSnap = await getDoc(postRef);
+  if (postSnap.exists()) {
+    await updateDoc(postRef, {
+      commentCount: increment(-1)
+    });
   }
 }
 
@@ -291,7 +320,7 @@ export async function markNotificationAsRead(notifId: string): Promise<void> {
 // ─── Metrics & Leaderboard ───────────────────────────────
 
 export async function getPlatformMetrics(): Promise<PlatformMetrics> {
-  const [usersSnap, reportsSnap, pendingSnap, verifiedSnap] = await Promise.all([
+  const [usersSnap, reportsSnap, pendingSnap, verifiedSnap, verifiedUsersSnap] = await Promise.all([
     getDocs(collection(db, "users")),
     getDocs(collection(db, "priceReports")),
     getDocs(
@@ -306,9 +335,16 @@ export async function getPlatformMetrics(): Promise<PlatformMetrics> {
         where("verificationStatus", "==", "verified")
       )
     ),
+    getDocs(
+      query(
+        collection(db, "users"),
+        where("isEmailVerified", "==", true)
+      )
+    )
   ]);
   return {
     activeMembers: usersSnap.size,
+    verifiedUsers: verifiedUsersSnap.size,
     totalPriceReports: reportsSnap.size,
     pendingModeration: pendingSnap.size,
     verifiedPrices: verifiedSnap.size,

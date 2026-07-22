@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
 import { ArrowRight, Sparkles } from "lucide-react";
+import { getMultiFactorResolver, PhoneAuthProvider, PhoneMultiFactorGenerator, RecaptchaVerifier } from "firebase/auth";
+import { auth } from "@/lib/firebase";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -17,6 +19,11 @@ export default function LoginPage() {
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  
+  const [mfaResolver, setMfaResolver] = useState<import("firebase/auth").MultiFactorResolver | null>(null);
+  const [mfaVid, setMfaVid] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaStep, setMfaStep] = useState<"none" | "send" | "verify">("none");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,7 +37,54 @@ export default function LoginPage() {
       }
       router.push("/");
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Authentication failed");
+      const error = err as { code?: string; message?: string };
+      if (error.code === "auth/multi-factor-auth-required") {
+        const resolver = getMultiFactorResolver(auth, error as unknown as import("firebase/auth").MultiFactorError);
+        setMfaResolver(resolver);
+        setMfaStep("send");
+      } else {
+        setError(error.message || "Authentication failed");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSendMfa = async () => {
+    if (!mfaResolver) return;
+    setLoading(true);
+    setError("");
+    try {
+      const recaptchaVerifier = new RecaptchaVerifier(auth, "login-recaptcha", { size: "invisible" });
+      const phoneInfoOptions = {
+        multiFactorHint: mfaResolver.hints[0],
+        session: mfaResolver.session,
+      };
+      const phoneAuthProvider = new PhoneAuthProvider(auth);
+      const vid = await phoneAuthProvider.verifyPhoneNumber(phoneInfoOptions, recaptchaVerifier);
+      setMfaVid(vid);
+      setMfaStep("verify");
+    } catch (err: unknown) {
+      const error = err as { message?: string };
+      setError("Failed to send 2FA code. " + (error.message || ""));
+      setMfaStep("none");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyMfa = async () => {
+    if (!mfaVid || !mfaCode || !mfaResolver) return;
+    setLoading(true);
+    setError("");
+    try {
+      const cred = PhoneAuthProvider.credential(mfaVid, mfaCode);
+      const multiFactorAssertion = PhoneMultiFactorGenerator.assertion(cred);
+      await mfaResolver.resolveSignIn(multiFactorAssertion);
+      router.push("/");
+    } catch (err: unknown) {
+      const error = err as { message?: string };
+      setError("Invalid 2FA code. " + (error.message || ""));
     } finally {
       setLoading(false);
     }
@@ -138,6 +192,7 @@ export default function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               required
             />
+            <div id="login-recaptcha"></div>
             <Button type="submit" className="w-full group" disabled={loading}>
               {loading ? "Please wait..." : isRegister ? "Create Account" : "Sign In"}
               {!loading && <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />}
@@ -169,6 +224,45 @@ export default function LoginPage() {
 
         </div>
       </div>
+
+      {/* MFA Flow Modal */}
+      {mfaStep !== "none" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md bg-white dark:bg-gray-900 rounded-2xl shadow-xl overflow-hidden p-6 space-y-4">
+            <h3 className="text-xl font-bold">Two-Factor Authentication</h3>
+            
+            {mfaStep === "send" ? (
+              <div className="space-y-4">
+                <p className="text-sm text-gray-500">
+                  Your account is protected by 2FA. We will send a code to the phone number ending in {((mfaResolver?.hints[0] as unknown) as { phoneNumber?: string })?.phoneNumber?.slice(-4) || "****"}.
+                </p>
+                <div className="flex gap-2 justify-end">
+                  <Button variant="secondary" onClick={() => setMfaStep("none")}>Cancel</Button>
+                  <Button onClick={handleSendMfa} disabled={loading}>
+                    {loading ? "Sending..." : "Send Code"}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <p className="text-sm text-gray-500">Enter the 6-digit verification code sent to your phone.</p>
+                <Input 
+                  label="Verification Code" 
+                  placeholder="123456" 
+                  value={mfaCode} 
+                  onChange={(e) => setMfaCode(e.target.value)} 
+                />
+                <div className="flex gap-2 justify-end">
+                  <Button variant="secondary" onClick={() => setMfaStep("none")}>Cancel</Button>
+                  <Button onClick={handleVerifyMfa} disabled={loading || mfaCode.length < 6}>
+                    {loading ? "Verifying..." : "Verify & Sign In"}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

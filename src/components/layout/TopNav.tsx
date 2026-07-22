@@ -29,6 +29,9 @@ export function TopNav() {
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [imgError, setImgError] = useState(false);
+  const [showVerifyModal, setShowVerifyModal] = useState(false);
+
+  const isVerifiedUser = profile?.isEmailVerified === true;
 
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -162,7 +165,15 @@ export function TopNav() {
           <Button 
             size="sm"
             className="hidden sm:flex gap-1.5 px-3 py-1.5"
-            onClick={() => user ? setModalOpen(true) : router.push("/auth/login")}
+            onClick={() => {
+              if (!user) {
+                router.push("/auth/login");
+              } else if (!isVerifiedUser) {
+                setShowVerifyModal(true);
+              } else {
+                setModalOpen(true);
+              }
+            }}
           >
             <PlusCircle className="h-4 w-4" />
             <span className="text-sm">Post a Price</span>
@@ -238,6 +249,23 @@ export function TopNav() {
       </div>
     </header>
     <PostPriceModal open={modalOpen} onClose={() => setModalOpen(false)} />
+    
+    {/* Verify Email Modal */}
+    {showVerifyModal && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl shadow-xl overflow-hidden p-6 space-y-4 text-center border border-gray-200 dark:border-gray-800">
+          <h3 className="text-xl font-bold text-gray-900 dark:text-white">Verify Your Account</h3>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            You must verify your email address before you can create posts on Negotiator BD.
+          </p>
+          <div className="pt-4 flex flex-col gap-2">
+            <Button onClick={() => setShowVerifyModal(false)} className="w-full">
+              Got it
+            </Button>
+          </div>
+        </div>
+      </div>
+    )}
     </>
   );
 }

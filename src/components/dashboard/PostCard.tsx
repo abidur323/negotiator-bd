@@ -5,7 +5,7 @@ import { formatDistanceToNow } from "date-fns";
 import { MessageSquare, Share2, MapPin, Store, ExternalLink, ArrowBigUp, ArrowBigDown, Trash2, Reply } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { formatCurrency } from "@/lib/utils";
-import { toggleVote, deletePriceReport, addComment } from "@/lib/firestore";
+import { toggleVote, deletePriceReport, addComment, deleteComment } from "@/lib/firestore";
 import type { PriceReport, Comment } from "@/types";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/Button";
@@ -42,6 +42,9 @@ export function PostCard({ report, onDelete }: PostCardProps) {
   const [loadingComments, setLoadingComments] = useState(false);
   const [replyTo, setReplyTo] = useState<{ id: string, name: string } | null>(null);
   const commentInputRef = useRef<HTMLTextAreaElement>(null);
+  const [showVerifyModal, setShowVerifyModal] = useState(false);
+
+  const isVerifiedUser = profile?.isEmailVerified === true;
 
   const canDelete = user?.uid === report.submittedBy || profile?.role === "admin" || profile?.role === "moderator";
 
@@ -74,6 +77,10 @@ export function PostCard({ report, onDelete }: PostCardProps) {
   const handleVote = async (type: "up" | "down") => {
     if (!user) {
       alert("Please log in to vote.");
+      return;
+    }
+    if (!isVerifiedUser) {
+      setShowVerifyModal(true);
       return;
     }
     
@@ -127,6 +134,10 @@ export function PostCard({ report, onDelete }: PostCardProps) {
   const handleSubmitComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !profile || !commentText.trim()) return;
+    if (!isVerifiedUser) {
+      setShowVerifyModal(true);
+      return;
+    }
     
     setSubmittingComment(true);
     try {
@@ -156,6 +167,17 @@ export function PostCard({ report, onDelete }: PostCardProps) {
   const cancelReply = () => {
     setReplyTo(null);
     setCommentText("");
+  };
+
+  const handleDeleteComment = async (commentId: string) => {
+    if (!confirm("Are you sure you want to delete this comment?")) return;
+    try {
+      await deleteComment(commentId, report.id);
+      setComments(comments.filter(c => c.id !== commentId));
+    } catch (error) {
+      console.error("Failed to delete comment:", error);
+      alert("Failed to delete comment.");
+    }
   };
 
   const topLevelComments = comments.filter(c => !c.parentId);
@@ -374,6 +396,14 @@ export function PostCard({ report, onDelete }: PostCardProps) {
                         >
                           <Reply className="h-3 w-3" /> Reply
                         </button>
+                        {(user?.uid === comment.authorId || profile?.role === "admin" || profile?.role === "moderator") && (
+                          <button 
+                            onClick={() => handleDeleteComment(comment.id)}
+                            className="mt-1 text-xs font-bold text-red-500 hover:text-red-700 flex items-center gap-1 dark:hover:text-red-400"
+                          >
+                            <Trash2 className="h-3 w-3" /> Delete
+                          </button>
+                        )}
                       </div>
                     </div>
                     
@@ -393,6 +423,14 @@ export function PostCard({ report, onDelete }: PostCardProps) {
                                  <span className="text-xs text-gray-500">{formatDistanceToNow(new Date(reply.createdAt), { addSuffix: true })}</span>
                                </div>
                                <p className="mt-1 text-sm text-gray-800 dark:text-gray-300">{reply.content}</p>
+                               {(user?.uid === reply.authorId || profile?.role === "admin" || profile?.role === "moderator") && (
+                                 <button 
+                                   onClick={() => handleDeleteComment(reply.id)}
+                                   className="mt-1 text-xs font-bold text-red-500 hover:text-red-700 flex items-center gap-1 dark:hover:text-red-400"
+                                 >
+                                   <Trash2 className="h-3 w-3" /> Delete
+                                 </button>
+                               )}
                              </div>
                            </div>
                         ))}
@@ -405,6 +443,23 @@ export function PostCard({ report, onDelete }: PostCardProps) {
           </div>
         )}
       </div>
+
+      {/* Verify Email Modal */}
+      {showVerifyModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm bg-white dark:bg-gray-900 rounded-2xl shadow-xl overflow-hidden p-6 space-y-4 text-center border border-gray-200 dark:border-gray-800">
+            <h3 className="text-xl font-bold text-gray-900 dark:text-white">Verify Your Account</h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              You must verify your email address before you can upvote, comment, or reply on Negotiator BD.
+            </p>
+            <div className="pt-4 flex flex-col gap-2">
+              <Button onClick={() => setShowVerifyModal(false)} className="w-full">
+                Got it
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

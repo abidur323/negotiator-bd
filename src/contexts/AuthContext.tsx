@@ -15,12 +15,14 @@ import {
   signOut,
   getAdditionalUserInfo,
   sendPasswordResetEmail,
+  sendEmailVerification,
   type User,
 } from "firebase/auth";
 import { auth, googleProvider } from "@/lib/firebase";
 import {
   getUserProfile,
   createUserProfile,
+  updateUserProfile,
 } from "@/lib/firestore";
 import type { UserProfile } from "@/types";
 
@@ -34,6 +36,7 @@ interface AuthContextType {
   resetPassword: (email: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  resendVerificationEmail: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -77,6 +80,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUser(null);
           setProfile(null);
         } else {
+          // Sync email verification status
+          const isVerified = u.emailVerified || u.providerData.some(provider => provider.providerId === 'google.com');
+          if (p && p.isEmailVerified !== isVerified) {
+            await updateUserProfile(u.uid, { isEmailVerified: isVerified });
+            p.isEmailVerified = isVerified;
+          }
+          
           setUser(u);
           setProfile(p);
         }
@@ -108,7 +118,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     displayName: string
   ) => {
     const cred = await createUserWithEmailAndPassword(auth, email, password);
-    await createUserProfile(cred.user.uid, { email, displayName });
+    await createUserProfile(cred.user.uid, { email, displayName, isEmailVerified: false });
+    await sendEmailVerification(cred.user);
   };
 
   const loginWithGoogle = async () => {
@@ -124,6 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           email: cred.user.email ?? "",
           displayName: cred.user.displayName ?? "New Member",
           avatarUrl: cred.user.photoURL ?? "",
+          isEmailVerified: true, // Google login is pre-verified
         });
         p = await getUserProfile(cred.user.uid);
       } else {
@@ -140,6 +152,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const resetPassword = async (email: string) => {
     await sendPasswordResetEmail(auth, email);
+  };
+
+  const resendVerificationEmail = async () => {
+    if (user && !user.emailVerified) {
+      await sendEmailVerification(user);
+    }
   };
 
   const logout = async () => {
@@ -162,6 +180,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         resetPassword,
         logout,
         refreshProfile,
+        resendVerificationEmail,
       }}
     >
       {children}

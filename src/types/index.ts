@@ -17,6 +17,7 @@ export interface UserProfile {
   };
   isSuspended?: boolean;
   suspendedUntil?: Date | null;
+  isEmailVerified?: boolean;
   createdAt: Date;
 }
 
@@ -51,6 +52,7 @@ export interface PriceReport {
 
 export interface PlatformMetrics {
   activeMembers: number;
+  verifiedUsers: number;
   totalPriceReports: number;
   pendingModeration: number;
   verifiedPrices: number;

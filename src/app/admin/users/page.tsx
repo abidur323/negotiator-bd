@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { getAllUsers, updateUserProfile, deleteUserAccount, getMyPriceReports } from "@/lib/firestore";
+import { getAllUsers, updateUserProfile, deleteUserAccount } from "@/lib/firestore";
 import type { UserProfile, UserRole, PriceReport } from "@/types";
 import { PostCard } from "@/components/dashboard/PostCard";
-import { X } from "lucide-react";
+import { X, CheckCircle } from "lucide-react";
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<UserProfile[]>([]);
@@ -123,7 +123,14 @@ export default function AdminUsersPage() {
                     return (
                       <tr key={user.uid} className="border-b border-gray-100 dark:border-gray-800 last:border-0">
                         <td className="py-3 pr-4">
-                          <p className="font-medium truncate max-w-[200px]">{user.displayName}</p>
+                          <div className="flex items-center gap-2">
+                            <p className="font-medium truncate max-w-[200px]">{user.displayName}</p>
+                            {user.isEmailVerified && (
+                              <span title="Verified Email" className="flex items-center justify-center">
+                                <CheckCircle className="h-4 w-4 text-emerald-500" />
+                              </span>
+                            )}
+                          </div>
                           <p className="text-xs text-muted truncate max-w-[200px]">{user.email}</p>
                         </td>
                         <td className="py-3 pr-4">
