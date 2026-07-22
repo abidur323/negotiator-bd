@@ -121,8 +121,8 @@ export function TopNav() {
     try {
       await sendEmailVerification(auth.currentUser);
       alert("Verification email sent! Please check your inbox or spam folder.");
-    } catch (error: any) {
-      alert("Error sending verification email: " + (error.message || "Please try again later."));
+    } catch (error: unknown) {
+      alert("Error sending verification email: " + (error instanceof Error ? error.message : "Please try again later."));
     } finally {
       setSendingEmail(false);
     }
@@ -139,8 +139,8 @@ export function TopNav() {
       } else {
         alert("Your email is still not verified. Please check your inbox and click the verification link.");
       }
-    } catch (error: any) {
-      alert("Error checking verification status: " + error.message);
+    } catch (error: unknown) {
+      alert("Error checking verification status: " + (error instanceof Error ? error.message : "Unknown error"));
     }
   };
 
@@ -334,7 +334,7 @@ export function TopNav() {
               {sendingEmail ? "Sending..." : "Send Verification Link"}
             </Button>
             <Button variant="outline" onClick={handleReloadUser} className="w-full border-emerald-500 text-emerald-600 hover:bg-emerald-50 dark:border-emerald-600 dark:text-emerald-500 dark:hover:bg-emerald-950">
-              I've Verified My Email
+              I&apos;ve Verified My Email
             </Button>
             <Button variant="ghost" onClick={() => setShowVerifyModal(false)} className="w-full text-gray-500">
               Maybe Later

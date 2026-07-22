@@ -167,7 +167,7 @@ export default function SettingsPage() {
       setMfaEnrolled(true);
       setMfaModalOpen(false);
       alert("2FA has been successfully enabled!");
-    } catch (_err: unknown) {
+    } catch {
       setMfaError("Invalid code or verification failed.");
     } finally {
       setMfaLoading(false);
