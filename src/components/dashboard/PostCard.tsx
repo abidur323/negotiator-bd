@@ -112,7 +112,7 @@ export function PostCard({ report, onDelete }: PostCardProps) {
       await addComment({
         postId: report.id,
         authorId: user.uid,
-        authorName: profile.displayName || profile.username,
+        authorName: profile.displayName || profile.username || "Anonymous",
         content: commentText.trim(),
         parentId: null, // Basic top level comment for now
       });
