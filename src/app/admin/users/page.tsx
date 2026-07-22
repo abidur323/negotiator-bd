@@ -33,7 +33,7 @@ export default function AdminUsersPage() {
         if (!userIds.has(report.submittedBy)) {
           usersData.push({
             uid: report.submittedBy,
-            email: "Missing Profile",
+            email: "Unknown email",
             displayName: report.submittedByName || "Unknown User",
             username: "unknown",
             bio: "",
