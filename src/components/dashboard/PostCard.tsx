@@ -75,7 +75,7 @@ export function PostCard({ report, onDelete }: PostCardProps) {
     }
     setRevealing(type);
     try {
-      const updates: any = { coins: (profile.coins || 0) - cost };
+      const updates: Record<string, unknown> = { coins: (profile.coins || 0) - cost };
       if (type === "location") {
         updates.revealedLocations = [...(profile.revealedLocations || []), report.id];
       } else {

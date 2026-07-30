@@ -376,9 +376,10 @@ export async function markNotificationAsRead(notifId: string): Promise<void> {
 
 export async function getPlatformMetrics(): Promise<PlatformMetrics> {
   // Catch permission errors on users collection (if firestore rules deny guests)
-  const safeGetDocs = async (q: any) => {
+  const safeGetDocs = async (q: unknown) => {
     try {
-      return await getDocs(q);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return await getDocs(q as any);
     } catch (e) {
       return { size: 100 }; // Fallback dummy data
     }
