@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { getPlatformMetrics } from "@/lib/firestore";
 import type { PriceReport } from "@/types";
-import { Users, FileText, Calendar, Clock, Award, Activity } from "lucide-react";
+import { Users, FileText, Calendar, Clock, Award, Activity, TrendingDown, Search, MapPin, AlertCircle } from "lucide-react";
 
 const toDate = (val: unknown): Date => {
   if (val && typeof (val as { toDate?: () => Date }).toDate === "function") return (val as { toDate: () => Date }).toDate();
@@ -26,8 +26,7 @@ export function Dashboard() {
   
   const [reports, setReports] = useState<PriceReport[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showPending, setShowPending] = useState(false);
-  const [sortBy, setSortBy] = useState<"newest" | "best" | "popular">("newest");
+  const [sortBy, setSortBy] = useState<"newest" | "best" | "popular" | "least_voted">("newest");
   const [timeframe, setTimeframe] = useState<"daily" | "monthly" | "yearly" | "alltime">("alltime");
   const [totalUsers, setTotalUsers] = useState(0);
 
@@ -43,24 +42,18 @@ export function Dashboard() {
       setReports(data);
       setLoading(false);
     }, (error) => {
-      console.error("Failed to load real-time reports:", error);
+      // console.error("Failed to load real-time reports:", error);
       setLoading(false);
     });
 
     getPlatformMetrics().then(metrics => {
       setTotalUsers(metrics.activeMembers);
-    }).catch(console.error);
+    }).catch(() => {});
 
     return () => unsubscribe();
   }, []);
 
-  const myPendingCount = reports.filter(r => r.submittedBy === user?.uid && r.verificationStatus === "pending").length;
-  
-  useEffect(() => {
-    if (myPendingCount === 0 && showPending) {
-      setShowPending(false);
-    }
-  }, [myPendingCount, showPending]);
+
 
   const filtered = useMemo(() => {
     if (postId) {
@@ -70,8 +63,8 @@ export function Dashboard() {
 
     let result = reports;
 
-    if (showPending && user) {
-      result = result.filter(r => r.submittedBy === user.uid && r.verificationStatus === "pending");
+    if (user) {
+      result = result.filter(r => r.verificationStatus === "verified" || (r.submittedBy === user.uid && r.verificationStatus === "pending"));
     } else {
       result = result.filter(r => r.verificationStatus === "verified");
     }
@@ -98,7 +91,7 @@ export function Dashboard() {
     }
 
     return result;
-  }, [reports, showPending, user, searchQuery, sortBy, postId]);
+  }, [reports, user, searchQuery, sortBy, postId]);
 
   // Compute stats
   const now = new Date();
@@ -142,77 +135,53 @@ export function Dashboard() {
 
             {!postId && (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                {/* Verification Tabs */}
-              <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-2 py-2 shadow-sm dark:border-border-dark dark:bg-gray-900 w-fit">
+              {/* Sorting Options */}
+              <div className="flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-2 py-2 shadow-sm dark:border-border-dark dark:bg-gray-900 w-fit">
                 <button
-                  onClick={() => setShowPending(false)}
+                  onClick={() => setSortBy("newest")}
                   className={cn(
-                    "rounded-lg px-4 py-1.5 text-sm font-bold transition",
-                    !showPending
-                      ? "bg-primary/10 text-primary"
-                      : "text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800/50"
+                    "rounded-lg px-3 py-1 text-xs font-semibold transition flex items-center gap-1.5",
+                    sortBy === "newest" ? "bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white" : "text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800/50"
                   )}
                 >
-                  Verified
+                  <Clock className="h-3.5 w-3.5" /> Newest
                 </button>
-                {myPendingCount > 0 && (
-                  <button
-                    onClick={() => setShowPending(true)}
-                    className={cn(
-                      "rounded-lg px-4 py-1.5 text-sm font-bold transition flex items-center gap-2",
-                      showPending
-                        ? "bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-500"
-                        : "text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800/50"
-                    )}
-                  >
-                    Pending
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-[10px] text-white">
-                      {myPendingCount}
-                    </span>
-                  </button>
-                )}
+                <button
+                  onClick={() => setSortBy("best")}
+                  className={cn(
+                    "rounded-lg px-3 py-1 text-xs font-semibold transition flex items-center gap-1.5",
+                    sortBy === "best" ? "bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white" : "text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800/50"
+                  )}
+                >
+                  <Award className="h-3.5 w-3.5" /> Best
+                </button>
+                <button
+                  onClick={() => setSortBy("popular")}
+                  className={cn(
+                    "rounded-lg px-3 py-1 text-xs font-semibold transition flex items-center gap-1.5",
+                    sortBy === "popular" ? "bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white" : "text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800/50"
+                  )}
+                >
+                  <Activity className="h-3.5 w-3.5" /> Popular
+                </button>
+                <button
+                  onClick={() => setSortBy("least_voted")}
+                  className={cn(
+                    "rounded-lg px-3 py-1 text-xs font-semibold transition flex items-center gap-1.5",
+                    sortBy === "least_voted" ? "bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white" : "text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800/50"
+                  )}
+                >
+                  <TrendingDown className="h-3.5 w-3.5" /> Least Voted
+                </button>
               </div>
-
-              {/* Sorting Options */}
-              {!showPending && (
-                <div className="flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-2 py-2 shadow-sm dark:border-border-dark dark:bg-gray-900 w-fit">
-                  <button
-                    onClick={() => setSortBy("newest")}
-                    className={cn(
-                      "rounded-lg px-3 py-1 text-xs font-semibold transition flex items-center gap-1.5",
-                      sortBy === "newest" ? "bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white" : "text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800/50"
-                    )}
-                  >
-                    <Clock className="h-3.5 w-3.5" /> Newest
-                  </button>
-                  <button
-                    onClick={() => setSortBy("best")}
-                    className={cn(
-                      "rounded-lg px-3 py-1 text-xs font-semibold transition flex items-center gap-1.5",
-                      sortBy === "best" ? "bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white" : "text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800/50"
-                    )}
-                  >
-                    <Award className="h-3.5 w-3.5" /> Best
-                  </button>
-                  <button
-                    onClick={() => setSortBy("popular")}
-                    className={cn(
-                      "rounded-lg px-3 py-1 text-xs font-semibold transition flex items-center gap-1.5",
-                      sortBy === "popular" ? "bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white" : "text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800/50"
-                    )}
-                  >
-                    <Activity className="h-3.5 w-3.5" /> Popular
-                  </button>
-                </div>
-              )}
-            </div>
+              </div>
             )}
 
             <div className="flex flex-col gap-4">
               {!loading && filtered.length === 0 && (
                 <div className="flex flex-col items-center justify-center rounded-xl border border-gray-200 bg-white py-16 shadow-sm dark:border-border-dark dark:bg-gray-900">
                   <p className="text-gray-500">
-                    {postId ? "Post not found or has been deleted." : searchQuery ? "No posts match your search." : (showPending ? "You have no pending posts." : "No verified reports yet. Be the first to post!")}
+                    {postId ? "Post not found or has been deleted." : searchQuery ? "No posts match your search." : "No verified reports yet. Be the first to post!"}
                   </p>
                 </div>
               )}

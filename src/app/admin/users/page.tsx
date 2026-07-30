@@ -43,6 +43,9 @@ export default function AdminUsersPage() {
             totalReports: 0,
             notifications: { productAlerts: false, marketUpdates: false, moderationNotices: false },
             createdAt: new Date(),
+            coins: 500,
+            revealedLocations: [],
+            revealedPrices: [],
           });
           userIds.add(report.submittedBy);
         }

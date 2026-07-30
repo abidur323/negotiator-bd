@@ -11,8 +11,8 @@ import { Toggle } from "@/components/ui/Toggle";
 import { useAuth } from "@/contexts/AuthContext";
 import { updateUserProfile, deleteUserAccount } from "@/lib/firestore";
 import { compressImage } from "@/lib/utils";
-import { multiFactor, PhoneAuthProvider, PhoneMultiFactorGenerator, RecaptchaVerifier } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { authenticator } from "otplib";
+import { QRCodeSVG } from "qrcode.react";
 
 const REGIONS = ["Dhaka", "Chittagong", "Sylhet", "Rajshahi", "Khulna", "Barishal", "Rangpur", "Mymensingh"];
 
@@ -37,19 +37,16 @@ export default function SettingsPage() {
 
   const [imgError, setImgError] = useState(false);
   const [mfaModalOpen, setMfaModalOpen] = useState(false);
-  const [phoneNumber, setPhoneNumber] = useState("");
-  const [verificationId, setVerificationId] = useState("");
+  const [mfaSecret, setMfaSecret] = useState("");
   const [mfaCode, setMfaCode] = useState("");
-  const [mfaLoading, setMfaLoading] = useState(false);
   const [mfaError, setMfaError] = useState("");
   const [mfaEnrolled, setMfaEnrolled] = useState(false);
 
   useEffect(() => {
-    if (user) {
-      const enrolled = multiFactor(user).enrolledFactors.length > 0;
-      setMfaEnrolled(enrolled);
+    if (profile) {
+      setMfaEnrolled(!!profile.isTwoFactorEnabled);
     }
-  }, [user]);
+  }, [profile]);
 
   useEffect(() => {
     if (profile) {
@@ -124,63 +121,40 @@ export default function SettingsPage() {
   };
 
   const handleMfaToggle = async (v: boolean) => {
-    if (!user) return;
+    if (!user || !profile) return;
     if (v) {
+      const secret = authenticator.generateSecret();
+      setMfaSecret(secret);
       setMfaModalOpen(true);
-      setVerificationId("");
+      setMfaCode("");
       setMfaError("");
     } else {
       try {
         if (!confirm("Are you sure you want to disable 2FA?")) return;
-        const enrolledFactors = multiFactor(user).enrolledFactors;
-        for (const factor of enrolledFactors) {
-          await multiFactor(user).unenroll(factor);
-        }
-        setMfaEnrolled(false);
+        await updateUserProfile(user.uid, { isTwoFactorEnabled: false, twoFactorSecret: "" });
+        await refreshProfile();
         alert("2FA has been disabled.");
       } catch (err: unknown) {
-        alert("Failed to disable 2FA. " + (err instanceof Error ? err.message : ""));
+        alert("Failed to disable 2FA.");
       }
     }
   };
 
-  const handleSendMfaCode = async () => {
-    if (!user || !phoneNumber) return;
-    setMfaLoading(true);
-    setMfaError("");
-    try {
-      const recaptchaVerifier = new RecaptchaVerifier(auth, "recaptcha-container", { size: "invisible" });
-      const multiFactorSession = await multiFactor(user).getSession();
-      const phoneInfoOptions = {
-        phoneNumber,
-        session: multiFactorSession,
-      };
-      const phoneAuthProvider = new PhoneAuthProvider(auth);
-      const vid = await phoneAuthProvider.verifyPhoneNumber(phoneInfoOptions, recaptchaVerifier);
-      setVerificationId(vid);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Unknown error";
-      setMfaError("Failed to send code. Make sure Identity Platform (Google Cloud) is enabled in your Firebase console. Details: " + msg);
-    } finally {
-      setMfaLoading(false);
-    }
-  };
-
   const handleVerifyMfaCode = async () => {
-    if (!user || !mfaCode || !verificationId) return;
-    setMfaLoading(true);
+    if (!user || !mfaCode || !mfaSecret) return;
     setMfaError("");
     try {
-      const cred = PhoneAuthProvider.credential(verificationId, mfaCode);
-      const multiFactorAssertion = PhoneMultiFactorGenerator.assertion(cred);
-      await multiFactor(user).enroll(multiFactorAssertion, "Primary Phone");
-      setMfaEnrolled(true);
-      setMfaModalOpen(false);
-      alert("2FA has been successfully enabled!");
+      const isValid = authenticator.check(mfaCode, mfaSecret);
+      if (isValid) {
+        await updateUserProfile(user.uid, { isTwoFactorEnabled: true, twoFactorSecret: mfaSecret });
+        await refreshProfile();
+        setMfaModalOpen(false);
+        alert("2FA has been successfully enabled!");
+      } else {
+        setMfaError("Invalid code. Please try again.");
+      }
     } catch {
-      setMfaError("Invalid code or verification failed.");
-    } finally {
-      setMfaLoading(false);
+      setMfaError("Verification failed.");
     }
   };
 
@@ -255,7 +229,6 @@ export default function SettingsPage() {
             <Card title="Account & Security">
               <div className="space-y-4">
                 <Input id="email" label="Email" type="email" value={profile?.email ?? ""} readOnly />
-                <Input id="phone" label="Phone" type="tel" placeholder="+880 1XXX-XXXXXX" />
                 <Toggle label="Multi-Factor Authentication" checked={mfaEnrolled} onChange={handleMfaToggle} />
                 <Button variant="secondary" onClick={handleChangePassword}>Change Password</Button>
               </div>
@@ -323,8 +296,8 @@ export default function SettingsPage() {
       {/* MFA Enrollment Modal */}
       {mfaModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md bg-white dark:bg-gray-900 rounded-2xl shadow-xl overflow-hidden border border-gray-200 dark:border-gray-800 p-6 space-y-4">
-            <h3 className="text-xl font-bold">Enable 2FA via SMS</h3>
+          <div className="w-full max-w-md bg-white dark:bg-gray-900 rounded-2xl shadow-xl overflow-hidden border border-gray-200 dark:border-gray-800 p-6 space-y-6">
+            <h3 className="text-xl font-bold">Enable 2FA (Authenticator App)</h3>
             
             {mfaError && (
               <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm border border-red-100">
@@ -332,40 +305,31 @@ export default function SettingsPage() {
               </div>
             )}
 
-            {!verificationId ? (
-              <div className="space-y-4">
-                <p className="text-sm text-gray-500">Enter your phone number with country code (e.g. +8801700000000) to receive a verification code.</p>
-                <Input 
-                  label="Phone Number" 
-                  placeholder="+880 1..." 
-                  value={phoneNumber} 
-                  onChange={(e) => setPhoneNumber(e.target.value)} 
-                />
-                <div id="recaptcha-container"></div>
-                <div className="flex gap-2 justify-end">
-                  <Button variant="secondary" onClick={() => setMfaModalOpen(false)}>Cancel</Button>
-                  <Button onClick={handleSendMfaCode} disabled={mfaLoading || !phoneNumber}>
-                    {mfaLoading ? "Sending..." : "Send Code"}
-                  </Button>
-                </div>
+            <div className="space-y-4 text-center">
+              <p className="text-sm text-gray-500">Scan this QR code with Google Authenticator, Authy, or any standard TOTP app.</p>
+              <div className="flex justify-center p-4 bg-white rounded-lg inline-block mx-auto border border-gray-200">
+                <QRCodeSVG value={authenticator.keyuri(profile?.email || "user", "Negotiator BD", mfaSecret)} size={180} />
               </div>
-            ) : (
-              <div className="space-y-4">
-                <p className="text-sm text-gray-500">Enter the 6-digit code sent to your phone.</p>
-                <Input 
-                  label="Verification Code" 
-                  placeholder="123456" 
-                  value={mfaCode} 
-                  onChange={(e) => setMfaCode(e.target.value)} 
-                />
-                <div className="flex gap-2 justify-end">
-                  <Button variant="secondary" onClick={() => { setVerificationId(""); setMfaCode(""); }}>Back</Button>
-                  <Button onClick={handleVerifyMfaCode} disabled={mfaLoading || mfaCode.length < 6}>
-                    {mfaLoading ? "Verifying..." : "Verify & Enable"}
-                  </Button>
-                </div>
+              <p className="text-xs text-gray-400 font-mono tracking-wider break-all">{mfaSecret}</p>
+            </div>
+
+            <div className="space-y-4">
+              <p className="text-sm font-medium">Enter the 6-digit code to verify setup:</p>
+              <Input 
+                label="" 
+                placeholder="000000" 
+                value={mfaCode} 
+                onChange={(e) => setMfaCode(e.target.value)}
+                className="text-center tracking-widest text-lg font-mono"
+                maxLength={6}
+              />
+              <div className="flex gap-2 justify-end">
+                <Button variant="secondary" onClick={() => setMfaModalOpen(false)}>Cancel</Button>
+                <Button onClick={handleVerifyMfaCode} disabled={mfaCode.length < 6}>
+                  Verify & Enable
+                </Button>
               </div>
-            )}
+            </div>
           </div>
         </div>
       )}

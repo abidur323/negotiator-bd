@@ -18,6 +18,11 @@ export interface UserProfile {
   isSuspended?: boolean;
   suspendedUntil?: Date | null;
   isEmailVerified?: boolean;
+  coins: number;
+  revealedLocations: string[];
+  revealedPrices: string[];
+  isTwoFactorEnabled?: boolean;
+  twoFactorSecret?: string;
   createdAt: Date;
 }
 

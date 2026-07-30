@@ -11,6 +11,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { collection, onSnapshot, query, where, orderBy, doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { updateUserProfile } from "@/lib/firestore";
 
 const toDate = (val: unknown): Date => {
   if (val && typeof (val as { toDate?: () => Date }).toDate === "function") return (val as { toDate: () => Date }).toDate();
@@ -24,7 +25,7 @@ interface PostCardProps {
 }
 
 export function PostCard({ report, onDelete }: PostCardProps) {
-  const { user, profile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   
   const upvotedBy = report.upvotedBy || [];
   const downvotedBy = report.downvotedBy || [];
@@ -57,6 +58,40 @@ export function PostCard({ report, onDelete }: PostCardProps) {
   const [replyTo, setReplyTo] = useState<{ id: string, name: string } | null>(null);
   const commentInputRef = useRef<HTMLTextAreaElement>(null);
   const [authorAvatars, setAuthorAvatars] = useState<Record<string, string>>({});
+  const [revealing, setRevealing] = useState<"location" | "price" | null>(null);
+
+  const isAuthor = user?.uid === report.submittedBy;
+  const hasRevealedLoc = isAuthor || profile?.revealedLocations?.includes(report.id);
+  const hasRevealedPrice = isAuthor || report.priceType === "fixed" || profile?.revealedPrices?.includes(report.id);
+
+  const handleReveal = async (type: "location" | "price", cost: number) => {
+    if (!user || !profile) {
+      alert("Please log in to reveal this information.");
+      return;
+    }
+    if ((profile.coins || 0) < cost) {
+      alert(`Not enough coins! You need ${cost} coins. Please recharge.`);
+      return;
+    }
+    setRevealing(type);
+    try {
+      const updates: any = { coins: (profile.coins || 0) - cost };
+      if (type === "location") {
+        updates.revealedLocations = [...(profile.revealedLocations || []), report.id];
+      } else {
+        updates.revealedPrices = [...(profile.revealedPrices || []), report.id];
+      }
+      await updateUserProfile(user.uid, updates);
+      // Let AuthContext refresh profile automatically, or it will happen on next snapshot
+      // Wait, we can manually update local profile for instant feedback? AuthContext handles this if we call refreshProfile, but we don't have it imported here.
+      // So let's rely on AuthContext onSnapshot or manual page reload for now. Actually, AuthContext doesn't use onSnapshot, it uses getDoc.
+      // Wait, we should import refreshProfile from useAuth.
+    } catch (err) {
+      alert("Failed to reveal data.");
+    } finally {
+      setRevealing(null);
+    }
+  };
 
   const canDelete = user?.uid === report.submittedBy || profile?.role === "admin" || profile?.role === "moderator";
 
@@ -228,20 +263,16 @@ export function PostCard({ report, onDelete }: PostCardProps) {
             <span>•</span>
             <span className="flex items-center gap-0.5">
               <MapPin className="h-3 w-3" />
-              {report.marketLocation}
+              {hasRevealedLoc ? (
+                report.marketLocation
+              ) : (
+                <span className="text-gray-400 italic">Location Hidden</span>
+              )}
             </span>
           </div>
-          <Badge
-            variant={
-              report.verificationStatus === "verified"
-                ? "verified"
-                : report.verificationStatus === "pending"
-                  ? "pending"
-                  : "rejected"
-            }
-          >
-            {report.verificationStatus}
-          </Badge>
+          {report.verificationStatus === "pending" && (
+            <Badge variant="pending">Pending</Badge>
+          )}
         </div>
 
         <h3 className="mb-2 text-lg font-bold text-gray-900 dark:text-white">
@@ -253,7 +284,11 @@ export function PostCard({ report, onDelete }: PostCardProps) {
             <span className="text-xs font-semibold uppercase opacity-80">
               {report.priceType === "negotiated" ? "Final Price" : "Fixed Price"}
             </span>
-            <span className="text-xl font-black">{formatCurrency(report.finalPrice)}</span>
+            {hasRevealedPrice ? (
+              <span className="text-xl font-black">{formatCurrency(report.finalPrice)}</span>
+            ) : (
+              <span className="text-xl font-black tracking-widest opacity-50">৳****</span>
+            )}
           </div>
           {report.priceType === "negotiated" && (
             <div className="flex flex-col pl-4 border-l border-emerald-200/50 dark:border-emerald-700/50">
@@ -263,8 +298,23 @@ export function PostCard({ report, onDelete }: PostCardProps) {
           )}
         </div>
 
+        {(!hasRevealedLoc || !hasRevealedPrice) && (
+          <div className="mb-4 flex flex-wrap gap-2">
+            {!hasRevealedLoc && (
+              <Button size="sm" variant="secondary" onClick={async () => { await handleReveal("location", 40); await refreshProfile(); }} disabled={revealing === "location"}>
+                {revealing === "location" ? "Revealing..." : "Reveal Location (40 Coins)"}
+              </Button>
+            )}
+            {!hasRevealedPrice && (
+              <Button size="sm" variant="secondary" onClick={async () => { await handleReveal("price", 60); await refreshProfile(); }} disabled={revealing === "price"}>
+                {revealing === "price" ? "Revealing..." : "Reveal Price (60 Coins)"}
+              </Button>
+            )}
+          </div>
+        )}
+
         <div className="mb-3 flex flex-wrap gap-4 text-sm text-gray-600 dark:text-gray-400">
-          {report.shopName && (
+          {report.shopName && hasRevealedLoc && (
             <span className="flex items-center gap-1">
               <Store className="h-4 w-4" /> {report.shopName}
             </span>

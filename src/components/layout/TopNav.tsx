@@ -8,6 +8,7 @@ import { Logo } from "@/components/ui/Logo";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { PostPriceModal } from "@/components/dashboard/PostPriceModal";
+import { RechargeModal } from "@/components/layout/RechargeModal";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { collection, onSnapshot, query, where, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -31,6 +32,7 @@ export function TopNav() {
   const [imgError, setImgError] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [rechargeOpen, setRechargeOpen] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -75,7 +77,10 @@ export function TopNav() {
     router.push(`/?post=${n.postId}`);
   };
 
-
+  const handleMarkAllAsRead = async () => {
+    const unreadNotifs = notifications.filter(n => !n.isRead);
+    await Promise.all(unreadNotifs.map(n => markNotificationAsRead(n.id)));
+  };
   const getNotifText = (n: AppNotification) => {
     if (n.type === "upvote") return `upvoted your post`;
     if (n.type === "downvote") return `downvoted your post`;
@@ -108,24 +113,48 @@ export function TopNav() {
         <div className="relative flex items-center gap-1">
           <ThemeToggle />
           
-          {user && (
+          {user && profile && (
             <button 
-              onClick={() => setNotifOpen(!notifOpen)}
-              className="relative rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+              onClick={() => setRechargeOpen(true)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-bold border-2 transition ${
+                (profile.coins || 0) > 0 
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-900/20 dark:text-emerald-400" 
+                  : "border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-400"
+              }`}
             >
-              <Bell className="h-5 w-5" />
-              {unreadCount > 0 && (
-                <span className="absolute top-1.5 right-2 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white dark:ring-gray-900"></span>
-              )}
+              <span>🪙</span>
+              {profile.coins || 0}
             </button>
           )}
-          
-          {notifOpen && (
-            <div className="absolute right-0 mt-2 w-80 rounded-lg border border-gray-200 bg-white shadow-xl dark:border-border-dark dark:bg-gray-900 overflow-hidden">
-              <div className="bg-gray-50 dark:bg-gray-800 p-3 border-b border-gray-200 dark:border-border-dark flex justify-between items-center">
-                <h3 className="text-sm font-bold">Notifications</h3>
-                {unreadCount > 0 && <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">{unreadCount} New</span>}
-              </div>
+
+          {user && (
+            <div className="relative">
+              <button 
+                onClick={() => setNotifOpen(!notifOpen)}
+                className="relative rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+              >
+                <Bell className="h-5 w-5" />
+                {unreadCount > 0 && (
+                  <span className="absolute top-1.5 right-2 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white dark:ring-gray-900"></span>
+                )}
+              </button>
+              
+              {notifOpen && (
+                <div className="absolute right-0 top-full mt-2 w-80 rounded-lg border border-gray-200 bg-white shadow-xl dark:border-border-dark dark:bg-gray-900 overflow-hidden z-50">
+                  <div className="bg-gray-50 dark:bg-gray-800 p-3 border-b border-gray-200 dark:border-border-dark flex justify-between items-center">
+                    <h3 className="text-sm font-bold">Notifications</h3>
+                    <div className="flex items-center gap-2">
+                      {unreadCount > 0 && <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">{unreadCount} New</span>}
+                      {unreadCount > 0 && (
+                        <button 
+                          onClick={handleMarkAllAsRead}
+                          className="text-xs font-semibold text-gray-500 hover:text-primary transition"
+                        >
+                          Mark all as read
+                        </button>
+                      )}
+                    </div>
+                  </div>
               <div className="max-h-96 overflow-y-auto">
                 {notifications.length === 0 ? (
                   <p className="text-sm text-gray-500 dark:text-gray-400 p-6 text-center">No notifications yet</p>
@@ -162,6 +191,8 @@ export function TopNav() {
                 )}
               </div>
             </div>
+          )}
+          </div>
           )}
         </div>
 
@@ -250,6 +281,7 @@ export function TopNav() {
         </div>
       </div>
     </header>
+    {rechargeOpen && <RechargeModal onClose={() => setRechargeOpen(false)} />}
     <PostPriceModal open={modalOpen} onClose={() => setModalOpen(false)} />
     </>
   );

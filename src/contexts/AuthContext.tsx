@@ -19,6 +19,7 @@ import {
   type User,
 } from "firebase/auth";
 import { auth, googleProvider } from "@/lib/firebase";
+import { TwoFactorPrompt } from "@/components/auth/TwoFactorPrompt";
 import {
   getUserProfile,
   createUserProfile,
@@ -45,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [is2faVerified, setIs2faVerified] = useState(false);
 
   const loadProfile = async (uid: string) => {
     const p = await getUserProfile(uid);
@@ -61,8 +63,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             email: u.email ?? "",
             displayName: u.displayName ?? "New Member",
             avatarUrl: u.photoURL ?? "",
+            coins: 500,
+            revealedLocations: [],
+            revealedPrices: [],
           });
           p = await getUserProfile(u.uid);
+        } else if (p.coins === undefined) {
+          await updateUserProfile(u.uid, { coins: 500, revealedLocations: [], revealedPrices: [] });
+          p.coins = 500;
+          p.revealedLocations = [];
+          p.revealedPrices = [];
         }
 
         if (p?.isSuspended && (!p.suspendedUntil || p.suspendedUntil.getTime() > Date.now())) {
@@ -120,14 +130,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const isNewUser = additionalInfo?.isNewUser ?? true; // Default to true if missing to allow recreation
       
       if (isNewUser || !p) { // If profile doesn't exist, we just create it instead of hard blocking
-        await createUserProfile(cred.user.uid, {
-          email: cred.user.email ?? "",
-          displayName: cred.user.displayName ?? "New Member",
-          avatarUrl: cred.user.photoURL ?? "",
-          isEmailVerified: true, // Google login is pre-verified
-        });
-        p = await getUserProfile(cred.user.uid);
-      } else {
+          await createUserProfile(cred.user.uid, {
+            email: cred.user.email ?? "",
+            displayName: cred.user.displayName ?? "New Member",
+            avatarUrl: cred.user.photoURL ?? "",
+            isEmailVerified: true, // Google login is pre-verified
+            coins: 500,
+            revealedLocations: [],
+            revealedPrices: [],
+          });
+          p = await getUserProfile(cred.user.uid);
+        } else {
         await signOut(auth);
         throw new Error("Your account has been deleted by an administrator.");
       }
@@ -150,6 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = async () => {
+    setIs2faVerified(false);
     await signOut(auth);
   };
 
@@ -172,7 +186,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         resendVerificationEmail,
       }}
     >
-      {children}
+      {profile?.isTwoFactorEnabled && !is2faVerified ? (
+        <TwoFactorPrompt 
+          secret={profile.twoFactorSecret!} 
+          onSuccess={() => setIs2faVerified(true)} 
+          onCancel={logout} 
+        />
+      ) : (
+        children
+      )}
     </AuthContext.Provider>
   );
 }
