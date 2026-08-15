@@ -11,6 +11,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { getPlatformMetrics } from "@/lib/firestore";
 import type { PriceReport } from "@/types";
 import { Users, FileText, Calendar, Clock, Award, Activity, TrendingDown, Search, MapPin, AlertCircle } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 
 const toDate = (val: unknown): Date => {
   if (val && typeof (val as { toDate?: () => Date }).toDate === "function") return (val as { toDate: () => Date }).toDate();
