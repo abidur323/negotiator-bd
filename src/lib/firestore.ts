@@ -21,6 +21,7 @@ import type {
   PriceReport,
   PlatformMetrics,
   DonationRecord,
+  RechargeRequest,
 } from "@/types";
 
 const toDate = (val: unknown): Date => {
@@ -494,4 +495,71 @@ export async function deleteUserAccount(uid: string): Promise<void> {
 
   // 4. Finally delete the user profile document
   await deleteDoc(doc(db, "users", uid));
+}
+// ─── Recharge Requests ─────────────────────────────────────────
+
+export async function submitRechargeRequest(data: Omit<RechargeRequest, "id" | "status" | "createdAt">): Promise<string> {
+  const ref = await addDoc(collection(db, "rechargeRequests"), {
+    ...data,
+    status: "pending",
+    createdAt: serverTimestamp(),
+  });
+  return ref.id;
+}
+
+export async function getApprovedRecharges(): Promise<RechargeRequest[]> {
+  const snap = await getDocs(
+    query(collection(db, "rechargeRequests"), where("status", "==", "approved"))
+  );
+  return snap.docs.map(d => ({
+    id: d.id,
+    ...d.data(),
+    createdAt: toDate(d.data().createdAt)
+  })) as RechargeRequest[];
+}
+
+export async function processRechargeRequest(requestId: string, status: "approved" | "rejected", userId: string, amount: number, priceStr: string): Promise<void> {
+  const reqRef = doc(db, "rechargeRequests", requestId);
+  
+  // 1. Update request status
+  await updateDoc(reqRef, { status });
+
+  // 2. If approved, add coins and update platform wallet
+  if (status === "approved") {
+    const userRef = doc(db, "users", userId);
+    await updateDoc(userRef, {
+      coins: increment(amount),
+    });
+    
+    // Extract number from price string (e.g. "৳50" -> 50)
+    const numPrice = parseInt(priceStr.replace(/\D/g, ''), 10) || 0;
+    if (numPrice > 0) {
+      const walletRef = doc(db, "platform", "wallet");
+      await setDoc(walletRef, { balance: increment(numPrice) }, { merge: true });
+    }
+    
+    // Create success notification
+    await addDoc(collection(db, "notifications"), {
+      userId,
+      type: "system",
+      actorId: "system",
+      actorName: "System",
+      title: "Coin Purchase Approved",
+      message: `Your recharge of ${amount} coins was successful!`,
+      isRead: false,
+      createdAt: serverTimestamp(),
+    });
+  } else {
+    // Create rejection notification
+    await addDoc(collection(db, "notifications"), {
+      userId,
+      type: "system",
+      actorId: "system",
+      actorName: "System",
+      title: "Coin Purchase Failed",
+      message: `Your recharge request for ${amount} coins was rejected due to an invalid Transaction ID.`,
+      isRead: false,
+      createdAt: serverTimestamp(),
+    });
+  }
 }

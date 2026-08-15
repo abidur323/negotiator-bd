@@ -81,8 +81,10 @@ export interface AppNotification {
   actorName: string;
   actorAvatarUrl?: string;
   type: "upvote" | "downvote" | "comment" | "reply" | "system" | "verified" | "rejected";
-  postId: string;
+  postId?: string;
   postTitle?: string;
+  title?: string;
+  message?: string;
   isRead: boolean;
   createdAt: Date;
 }
@@ -99,7 +101,22 @@ export interface DonationRecord {
   userId: string;
   userName: string;
   amount: number;
-  gateway: "sslcommerz" | "stripe" | "bkash";
+  gateway: string;
+  transactionId?: string;
+  createdAt: Date;
+}
+
+export type RechargeStatus = "pending" | "approved" | "rejected";
+
+export interface RechargeRequest {
+  id: string;
+  userId: string;
+  userName: string;
+  amount: number;
+  price: string;
+  method: string;
+  transactionId: string;
+  status: RechargeStatus;
   createdAt: Date;
 }
 

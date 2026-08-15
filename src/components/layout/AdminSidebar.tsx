@@ -19,10 +19,7 @@ const links = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/users", label: "User Management", icon: Users },
   { href: "/admin/moderation", label: "Item & Price Moderation", icon: Package },
-  { href: "/admin/shops", label: "Shop & Market Management", icon: Store },
-  { href: "/admin/reviews", label: "Review Moderation", icon: MessageSquare },
   { href: "/admin/settings", label: "Admin Settings", icon: Settings },
-  { href: "/admin/donations", label: "Donation Settings", icon: Heart },
   { href: "/admin/wallet", label: "Wallet", icon: Wallet },
 ];
 

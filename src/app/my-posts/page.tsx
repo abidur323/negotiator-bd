@@ -23,8 +23,7 @@ export default function MyPostsPage() {
     setLoading(true);
     const q = query(
       collection(db, "priceReports"),
-      where("submittedBy", "==", user.uid),
-      orderBy("createdAt", "desc")
+      where("submittedBy", "==", user.uid)
     );
 
     const unsub = onSnapshot(q, (snap) => {
@@ -33,6 +32,8 @@ export default function MyPostsPage() {
         ...d.data(),
         createdAt: toDate(d.data().createdAt)
       })) as PriceReport[];
+      // Sort client-side to avoid requiring a composite index in Firestore
+      data.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       setReports(data);
       setLoading(false);
     });

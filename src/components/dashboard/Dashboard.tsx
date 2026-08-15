@@ -29,6 +29,7 @@ export function Dashboard() {
   const [sortBy, setSortBy] = useState<"newest" | "best" | "popular" | "least_voted">("newest");
   const [timeframe, setTimeframe] = useState<"daily" | "monthly" | "yearly" | "alltime">("alltime");
   const [totalUsers, setTotalUsers] = useState(0);
+  const [visibleCount, setVisibleCount] = useState(15);
 
   useEffect(() => {
     const q = query(collection(db, "priceReports"), orderBy("createdAt", "desc"));
@@ -105,6 +106,10 @@ export function Dashboard() {
     if (timeframe === "yearly") return diffDays <= 365;
     return true;
   });
+
+  useEffect(() => {
+    setVisibleCount(15);
+  }, [searchQuery, sortBy, timeframe, postId]);
 
   return (
     <MainLayout>
@@ -190,13 +195,25 @@ export function Dashboard() {
                   <p className="animate-pulse text-gray-500">Loading feed...</p>
                 </div>
               )}
-              {filtered.map((report) => (
+              {filtered.slice(0, visibleCount).map((report) => (
                 <PostCard 
                   key={report.id} 
                   report={report} 
                   onDelete={() => {}}
                 />
               ))}
+              
+              {visibleCount < filtered.length && (
+                <div className="flex justify-center py-4">
+                  <Button 
+                    variant="ghost" 
+                    onClick={() => setVisibleCount(prev => prev + 15)}
+                    className="text-gray-500 hover:text-gray-900 dark:hover:text-white"
+                  >
+                    Load More
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
 

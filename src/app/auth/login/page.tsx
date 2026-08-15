@@ -1,5 +1,7 @@
 "use client";
 
+import emailjs from '@emailjs/browser';
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/ui/Logo";
@@ -25,12 +27,54 @@ export default function LoginPage() {
   const [mfaCode, setMfaCode] = useState("");
   const [mfaStep, setMfaStep] = useState<"none" | "send" | "verify">("none");
 
+  // Email OTP States
+  const [isOtpStep, setIsOtpStep] = useState(false);
+  const [expectedOtp, setExpectedOtp] = useState("");
+  const [enteredOtp, setEnteredOtp] = useState("");
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setLoading(true);
+
     try {
-      if (isRegister) {
+      if (isRegister && !isOtpStep) {
+        // Generate random 6 digit OTP
+        const code = Math.floor(100000 + Math.random() * 900000).toString();
+        setExpectedOtp(code);
+        
+        try {
+          // Calculate expiration time (15 mins from now)
+          const expirationTime = new Date(Date.now() + 15 * 60000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          
+          await emailjs.send(
+            "service_z1inhfl", 
+            "template_6j9ytoa", 
+            {
+              email: email,
+              to_email: email, // Provide just in case
+              passcode: code,
+              time: expirationTime
+            }, 
+            "xTvzV_WuClttlDErd"
+          );
+          
+          setIsOtpStep(true);
+        } catch (emailError) {
+          console.error("EmailJS Error:", emailError);
+          setError("Failed to send verification email. Please check your email address or try again.");
+        }
+        
+        setLoading(false);
+        return;
+      }
+
+      if (isRegister && isOtpStep) {
+        if (enteredOtp !== expectedOtp) {
+          setError("Invalid verification code. Please try again.");
+          setLoading(false);
+          return;
+        }
         await register(email, password, displayName);
       } else {
         await login(email, password);
@@ -164,63 +208,95 @@ export default function LoginPage() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {isRegister && (
-              <Input
-                id="displayName"
-                label="Display Name"
-                placeholder="Your name"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                required
-              />
+            {isOtpStep ? (
+              <div className="space-y-4">
+                <p className="text-sm text-gray-700 dark:text-gray-300">
+                  We&apos;ve sent a 6-digit verification code to <span className="font-bold">{email}</span>. Please check your inbox (and spam folder) and enter it below to create your account.
+                </p>
+                <Input
+                  id="otp"
+                  label="Verification Code"
+                  type="text"
+                  placeholder="123456"
+                  value={enteredOtp}
+                  onChange={(e) => setEnteredOtp(e.target.value)}
+                  maxLength={6}
+                  required
+                  autoFocus
+                />
+              </div>
+            ) : (
+              <>
+                {isRegister && (
+                  <Input
+                    id="displayName"
+                    label="Display Name"
+                    placeholder="Your name"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    required
+                  />
+                )}
+                <Input
+                  id="email"
+                  label="Email"
+                  type="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+                <Input
+                  id="password"
+                  label="Password"
+                  type="password"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+              </>
             )}
-            <Input
-              id="email"
-              label="Email"
-              type="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-            <Input
-              id="password"
-              label="Password"
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
+            
             <div id="login-recaptcha"></div>
             <Button type="submit" className="w-full group" disabled={loading}>
-              {loading ? "Please wait..." : isRegister ? "Create Account" : "Sign In"}
+              {loading ? "Please wait..." : isOtpStep ? "Verify & Create Account" : isRegister ? "Create Account" : "Sign In"}
               {!loading && <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />}
             </Button>
+            
+            {isOtpStep && (
+              <Button type="button" variant="secondary" className="w-full mt-2" onClick={() => setIsOtpStep(false)} disabled={loading}>
+                Back
+              </Button>
+            )}
           </form>
 
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-gray-200 dark:border-border-dark" />
-            </div>
-            <div className="relative flex justify-center text-xs">
-              <span className="bg-white px-2 text-gray-500 dark:bg-gray-900">or continue with</span>
-            </div>
-          </div>
+          {!isOtpStep && (
+            <>
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-gray-200 dark:border-border-dark" />
+                </div>
+                <div className="relative flex justify-center text-xs">
+                  <span className="bg-white px-2 text-gray-500 dark:bg-gray-900">or continue with</span>
+                </div>
+              </div>
 
-          <Button variant="secondary" className="w-full bg-gray-50 hover:bg-gray-100 dark:bg-gray-800 dark:hover:bg-gray-700" onClick={handleGoogle} disabled={loading}>
-            Google
-          </Button>
+              <Button variant="secondary" className="w-full bg-gray-50 hover:bg-gray-100 dark:bg-gray-800 dark:hover:bg-gray-700" onClick={handleGoogle} disabled={loading}>
+                Google
+              </Button>
 
-          <p className="text-center text-sm text-gray-500 dark:text-gray-400">
-            {isRegister ? "Already have an account?" : "Don't have an account?"}{" "}
-            <button
-              onClick={() => { setIsRegister(!isRegister); setError(""); }}
-              className="font-semibold text-blue-600 hover:underline dark:text-blue-400"
-            >
-              {isRegister ? "Sign in" : "Register"}
-            </button>
-          </p>
+              <p className="text-center text-sm text-gray-500 dark:text-gray-400">
+                {isRegister ? "Already have an account?" : "Don't have an account?"}{" "}
+                <button
+                  onClick={() => { setIsRegister(!isRegister); setError(""); }}
+                  className="font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                >
+                  {isRegister ? "Sign in" : "Register"}
+                </button>
+              </p>
+            </>
+          )}
 
         </div>
       </div>

@@ -23,7 +23,6 @@ export function UserSidebar() {
   ];
 
   if (user) {
-    links.push({ href: "/saved", label: "Saved", icon: Bookmark });
     links.push({ href: "/settings", label: "User Settings", icon: Settings });
   }
 

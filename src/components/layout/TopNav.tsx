@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { PostPriceModal } from "@/components/dashboard/PostPriceModal";
 import { RechargeModal } from "@/components/layout/RechargeModal";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
-import { collection, onSnapshot, query, where, orderBy } from "firebase/firestore";
+import { collection, onSnapshot, query, where, orderBy, limit } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { AppNotification } from "@/types";
 import { markNotificationAsRead } from "@/lib/firestore";
@@ -44,7 +44,9 @@ export function TopNav() {
     if (!user) return;
     const q = query(
       collection(db, "notifications"),
-      where("userId", "==", user.uid)
+      where("userId", "==", user.uid),
+      orderBy("createdAt", "desc"),
+      limit(50)
     );
     
     let isInitialLoad = true;
@@ -74,7 +76,9 @@ export function TopNav() {
   const handleNotifClick = (n: AppNotification) => {
     if (!n.isRead) markNotificationAsRead(n.id);
     setNotifOpen(false);
-    router.push(`/?post=${n.postId}`);
+    if (n.postId) {
+      router.push(`/?post=${n.postId}`);
+    }
   };
 
   const handleMarkAllAsRead = async () => {
@@ -166,7 +170,7 @@ export function TopNav() {
                       className={`flex gap-3 p-3 border-b border-gray-100 dark:border-gray-800 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50 transition ${!n.isRead ? 'bg-primary/5 dark:bg-primary/5' : ''}`}
                     >
                       <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
-                        {n.actorId === "system" ? (
+                        {n.actorId === "system" || n.type === "system" ? (
                           <div className={`flex h-full items-center justify-center font-bold text-sm ${n.type === "rejected" ? "text-red-500 bg-red-50 dark:bg-red-900/20" : "text-emerald-500 bg-emerald-50 dark:bg-emerald-900/20"}`}>
                             {n.type === "rejected" ? "!" : "✓"}
                           </div>
@@ -174,15 +178,24 @@ export function TopNav() {
                           <img src={n.actorAvatarUrl} alt="" className="h-full w-full object-cover" />
                         ) : (
                           <div className="flex h-full items-center justify-center font-bold text-gray-500 text-sm">
-                            {n.actorName.charAt(0)}
+                            {n.actorName?.charAt(0) || "S"}
                           </div>
                         )}
                       </div>
                       <div className="flex flex-col flex-1">
-                        <p className="text-sm text-gray-800 dark:text-gray-200">
-                          <span className="font-bold">{n.actorName}</span> {getNotifText(n)}
-                        </p>
-                        <p className="text-xs font-semibold text-gray-500 mt-0.5 max-w-[200px] leading-relaxed">{n.postTitle}</p>
+                        {n.type === "system" ? (
+                          <div className="text-sm text-gray-800 dark:text-gray-200">
+                            <span className="font-bold">{n.title || "System Notification"}</span>
+                            <p className="text-gray-600 dark:text-gray-400 mt-0.5">{n.message}</p>
+                          </div>
+                        ) : (
+                          <>
+                            <p className="text-sm text-gray-800 dark:text-gray-200">
+                              <span className="font-bold">{n.actorName}</span> {getNotifText(n)}
+                            </p>
+                            <p className="text-xs font-semibold text-gray-500 mt-0.5 max-w-[200px] leading-relaxed">{n.postTitle}</p>
+                          </>
+                        )}
                         <span className="text-xs text-gray-400 mt-1">{formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}</span>
                       </div>
                       {!n.isRead && <div className="h-2 w-2 rounded-full bg-primary mt-2"></div>}
